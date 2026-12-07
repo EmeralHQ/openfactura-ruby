@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   messages, and the Rails install generator. Development-only change: no runtime or public API impact
 - FactoryBot factories for the DSL classes (`receiver`, `issuer`, `dte_item`, `totals`, `dte`) under
   `spec/factories/`, so specs build test data with `build(:dte)` instead of repeating literals
+- `.agents/setup` for Amp orbs: installs Ruby and the Gemfile's gems so a fresh orb can run
+  `rspec`, `rubocop` and `rake build` straight away. Development-only change
 
 ### Changed
 - Expanded `CLAUDE.md` with testing, RuboCop, backward-compatibility and secret-handling rules

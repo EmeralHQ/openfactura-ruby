@@ -30,7 +30,7 @@ Gem::Specification.new do |spec|
     ls.readlines("\x0", chomp: true).reject do |f|
       (f == gemspec) ||
         f.start_with?(*%w[
-          bin/ test/ spec/ features/ script/ docs/ .claude/ .github/
+          bin/ test/ spec/ features/ script/ docs/ .agents/ .claude/ .github/
           .git appveyor Gemfile Rakefile CLAUDE.md .rubocop .rspec .ruby-lsp
         ])
     end
