@@ -19,6 +19,17 @@ RSpec.describe "openfactura.gemspec" do
       expect(runtime_dependencies).to include("base64")
     end
 
+    # httparty < 0.24.0 está afectado por CVE-2025-68696 (SSRF con fuga de la API key), y < 0.24.3 le
+    # pasa `quirks_mode:` a JSON.parse, que json 3.x ya no acepta: toda respuesta JSON levanta
+    # ArgumentError. El consumidor resuelve dentro de este rango, no de lo que use nuestra CI.
+    it "requires an httparty that is patched for CVE-2025-68696 and parses JSON under json 3.x" do
+      httparty = gemspec.runtime_dependencies.find { |dep| dep.name == "httparty" }
+
+      expect(httparty.requirement).not_to be_satisfied_by(Gem::Version.new("0.23.2"))
+      expect(httparty.requirement).not_to be_satisfied_by(Gem::Version.new("0.24.2"))
+      expect(httparty.requirement).to be_satisfied_by(Gem::Version.new("0.24.3"))
+    end
+
     # Gemas que Ruby movió (o va a mover) de *default* a *bundled*. Mientras son default, un
     # `require` sin declararlas funciona y el gap es invisible; en cuanto pasan a bundled, el mismo
     # require levanta LoadError fuera de Bundler en la máquina del consumidor. Lista de Ruby 3.4/3.5.
