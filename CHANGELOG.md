@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Shared Emeral workflow skills for Claude Code: `branch-strategy`, `release` and `commit`
 - Branching strategy doc (`docs/BRANCHING_STRATEGY.md`) and pull request template
-- GitHub Actions CI (`.github/workflows/ci.yml`): RSpec on Ruby 3.3–3.5, RuboCop, and a gem
-  build that installs and loads the packaged `.gem` with runtime dependencies only
+- GitHub Actions CI (`.github/workflows/ci.yml`): RSpec on Ruby 3.3, 3.4 and 4.0, RuboCop, and a
+  gem build that installs and loads the packaged `.gem` with runtime dependencies only. It also runs
+  weekly on `main`, so a dependency release that breaks the suite shows up without a PR
 - Dependabot for `github-actions` and `bundler`
 - Test coverage measurement with SimpleCov and a 97% line-coverage gate enforced on CI. Line
   coverage raised from ~89% to ~98.5%, mainly across the HTTP client's error paths (429/500/timeout,
@@ -19,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   messages, and the Rails install generator. Development-only change: no runtime or public API impact
 - FactoryBot factories for the DSL classes (`receiver`, `issuer`, `dte_item`, `totals`, `dte`) under
   `spec/factories/`, so specs build test data with `build(:dte)` instead of repeating literals
+- `.agents/setup` for Amp orbs: installs Ruby and the Gemfile's gems so a fresh orb can run
+  `rspec`, `rubocop` and `rake build` straight away. Development-only change
 
 ### Changed
 - **`Openfactura::Client` is now per-instance and self-contained. Breaking.** It takes its options as
@@ -53,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Minimum Ruby raised to 3.3** (`required_ruby_version >= 3.3.0`, was `>= 3.1.0`). Ruby 3.1 and
   3.2 are both end-of-life. **Breaking for consumers still on 3.1/3.2**; with the gem in `0.x` this
   ships as a minor bump (next release: `0.2.0`)
+- Development dependencies upgraded to SimpleCov 1.3 (from 0.22) and WebMock 4.4 (from 3.x). The
+  SimpleCov config uses the 1.x names `skip` and `group` instead of the deprecated `add_filter` and
+  `add_group`. Development-only change: no runtime or public API impact
 
 ### Removed
 - `rubocop-rails` and `rubocop-rails-omakase` development dependencies, unused after the style change
@@ -111,6 +117,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request options — including the `apikey` header and the DTE payload with real RUTs and amounts —
   at debug level; it now logs only method, path and non-sensitive headers, with the apikey redacted
   to `[FILTERED]` and the request body never logged (#7)
+- The `httparty` runtime dependency now requires `>= 0.24.3, < 1.0` (was `~> 0.21`). Versions before
+  0.24.0 are affected by CVE-2025-68696 (SSRF that can leak API keys when a request path is an absolute
+  URL); the gem's own requests always build `base_url + "/v2/..."`, so they were not exposed, but the
+  floor keeps a consumer's resolution, and `bundler-audit`, off the vulnerable range. Versions before
+  0.24.3 also break with json 3.x: they pass the removed `quirks_mode:` option to `JSON.parse`, so
+  every JSON response from the API raised `ArgumentError`
 
 ## [0.1.0] - 2025-11-10
 

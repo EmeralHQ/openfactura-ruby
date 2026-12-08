@@ -30,7 +30,7 @@ Gem::Specification.new do |spec|
     ls.readlines("\x0", chomp: true).reject do |f|
       (f == gemspec) ||
         f.start_with?(*%w[
-          bin/ test/ spec/ features/ script/ docs/ .claude/ .github/
+          bin/ test/ spec/ features/ script/ docs/ .agents/ .claude/ .github/
           .git appveyor Gemfile Rakefile CLAUDE.md .rubocop .rspec .ruby-lsp
         ])
     end
@@ -44,7 +44,10 @@ Gem::Specification.new do |spec|
   # must declare it or `require "base64"` raises LoadError outside Bundler. Used by the decode_*
   # helpers of DocumentResponse and DocumentQueryResponse.
   spec.add_dependency "base64", "~> 0.2"
-  spec.add_dependency "httparty", "~> 0.21"
+  # Floor at 0.24.3: 0.24.0 fixes CVE-2025-68696 (SSRF / API key leakage when a path is an absolute
+  # URL), and 0.24.3 is the first that parses JSON under json 3.x — older versions pass the removed
+  # `quirks_mode:` option to JSON.parse, so every JSON response raises ArgumentError.
+  spec.add_dependency "httparty", "~> 0.24", ">= 0.24.3"
   spec.add_dependency "dry-configurable", "~> 1.0"
   spec.add_dependency "zeitwerk", "~> 2.6"
 
