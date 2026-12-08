@@ -5,6 +5,11 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # Sin Gemfile.lock versionado cada corrida resuelve las gemas más nuevas: una release que rompe
+  # algo pone main en rojo aunque nadie haya tocado el repo. La corrida semanal lo detecta antes
+  # que el próximo PR.
+  schedule:
+    - cron: "0 9 * * 1"
 
 # Solo lectura del repo: la CI no escribe nada. Publicar es un acto explícito
 # (tag + rake release), nunca un efecto de mergear.
@@ -23,8 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         # El gemspec promete required_ruby_version >= 3.3.0: todo el rango corre.
-        # 3.1 y 3.2 salen porque están EOL; 3.5 es la última estable.
-        ruby: [ "3.3", "3.4", "3.5" ]
+        # 3.1 y 3.2 salen porque están EOL. 4.0 es la última estable (Ruby 3.5 salió como 4.0;
+        # "3.5" resolvía a 3.5.0-preview1, una preview de abril de 2025).
+        ruby: [ "3.3", "3.4", "4.0" ]
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
@@ -62,7 +68,7 @@ jobs:
       # y carga solo con sus runtime deps, sin las de desarrollo.
       - name: Verificar que el gem construido instala y carga (Ruby 3.3)
         run: bash script/smoke_installed_gem.sh
-      # Repetido en 3.4 dentro del MISMO job para no renombrar el check "Build gem"
+      # Repetido en 3.4 y 4.0 dentro del MISMO job para no renombrar el check "Build gem"
       # (el ruleset de main lo exige por nombre; una matriz lo partiría en dos).
       # 3.4 es donde importa: base64 dejó de ser default gem y pasó a bundled, así
       # que un require no declarado explota acá y no en 3.3.
@@ -71,4 +77,11 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: false
       - name: Verificar que el gem construido instala y carga (Ruby 3.4)
+        run: bash script/smoke_installed_gem.sh
+      # 4.0 movió otra tanda de default gems a bundled (logger, ostruct, benchmark, irb...).
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+      - name: Verificar que el gem construido instala y carga (Ruby 4.0)
         run: bash script/smoke_installed_gem.sh
