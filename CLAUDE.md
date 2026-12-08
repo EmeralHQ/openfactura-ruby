@@ -76,7 +76,7 @@ El gem está en `0.x`: un breaking change es **minor**, no major. Desde `1.0.0`,
 - Los `:integration` pegan al sandbox real y necesitan credenciales: `spec_helper` los excluye de la
   suite por defecto (opt-in con `RUN_INTEGRATION=1` o `--tag integration`). No los uses para verificar
   un cambio a menos que el usuario lo pida.
-- La suite corre en Ruby 3.3–3.5 en CI: el gemspec promete `>= 3.3.0`. Por eso `Gemfile.lock` **no** se
+- La suite corre en Ruby 3.3, 3.4 y 4.0 en CI: el gemspec promete `>= 3.3.0`. Por eso `Gemfile.lock` **no** se
   versiona — fijarlo arrastra a todos los Ruby a una resolución que solo sirve en el más nuevo.
 
 ## AI Behavior Rules
