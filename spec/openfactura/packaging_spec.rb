@@ -21,9 +21,10 @@ RSpec.describe "openfactura.gemspec" do
 
     # Gemas que Ruby movió (o va a mover) de *default* a *bundled*. Mientras son default, un
     # `require` sin declararlas funciona y el gap es invisible; en cuanto pasan a bundled, el mismo
-    # require levanta LoadError fuera de Bundler en la máquina del consumidor. Lista de Ruby 3.4/3.5.
+    # require levanta LoadError fuera de Bundler en la máquina del consumidor. Lista de Ruby 3.4 y 4.0.
     FORMERLY_DEFAULT_GEMS = %w[
       base64 bigdecimal csv drb getoptlong mutex_m nkf observer abbrev racc rinda syslog
+      ostruct pstore benchmark logger rdoc win32ole irb reline readline fiddle
     ].freeze
 
     # El chequeo va sobre esta lista y NO sobre "todo lo que no sea stdlib". Una allowlist de stdlib

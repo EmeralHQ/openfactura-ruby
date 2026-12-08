@@ -54,7 +54,7 @@ de arriba pide, pero sin depender de que alguien se acuerde:
 | Regla | Por qué |
 |-------|---------|
 | No se puede pushear directo a `main` | Todo entra por PR |
-| Checks obligatorios: `Test (Ruby 3.3)`…`(3.5)`, `RuboCop`, `Build gem` | `main` siempre publicable |
+| Checks obligatorios: `Test (Ruby 3.3)`, `(3.4)`, `(4.0)`, `RuboCop`, `Build gem` | `main` siempre publicable |
 | Branch actualizada con `main` antes de mergear | Evita el merge semánticamente roto que ningún PR vio |
 | Conversaciones resueltas antes de mergear | Un comentario abierto no se pierde en el squash |
 | Solo squash merge | Un commit por PR (`allow_merge_commit` y `allow_rebase_merge` están apagados) |
@@ -65,9 +65,9 @@ de arriba pide, pero sin depender de que alguien se acuerde:
 obligatoria no significa que sobre: si el PR toca la API pública o el formato del DTE, pide revisión.
 Cuando el equipo crezca, subir esto a 1 aprobación es cambiar un número en el ruleset.
 
-La CI vive en [.github/workflows/ci.yml](../.github/workflows/ci.yml) y corre en cada PR y push a
-`main`: `bundle exec rspec` sobre la matriz Ruby 3.3–3.5 (el rango que promete el gemspec),
-`bundle exec rubocop` y `bundle exec rake build` —que instala y carga el `.gem` resultante solo con
+La CI vive en [.github/workflows/ci.yml](../.github/workflows/ci.yml) y corre en cada PR, en cada push
+a `main` y una vez por semana: `bundle exec rspec` sobre la matriz Ruby 3.3, 3.4 y 4.0 (el rango que
+promete el gemspec), `bundle exec rubocop` y `bundle exec rake build` —que instala y carga el `.gem` resultante solo con
 sus dependencias de runtime, para que un gemspec roto se vea acá y no durante el release—.
 
 Los specs `:integration` **no** corren en CI: pegan al sandbox real y necesitan credenciales.
