@@ -326,6 +326,19 @@ RSpec.describe Openfactura::Client do
       expect(described_class.new(api_key: "k")).to be_frozen
     end
 
+    # inspect es lo que muestran la consola de Rails, `pp` y los logs de debug: la key no puede
+    # aparecer ni en el cliente ni en el DSL que lo envuelve.
+    it "never shows the api_key when inspected" do
+      client = described_class.new(api_key: "secret-tenant-key", environment: :production)
+
+      expect(client.inspect).to eq(
+        "#<Openfactura::Client environment=:production base_url=\"https://api.haulmer.com\" api_key=[FILTERED]>",
+      )
+      expect(client.documents.inspect).not_to include("secret-tenant-key")
+      expect(client.organizations.inspect).not_to include("secret-tenant-key")
+      expect(client.pretty_inspect).not_to include("secret-tenant-key")
+    end
+
     it "exposes its own DSL accessors" do
       client = described_class.new(api_key: "k")
 

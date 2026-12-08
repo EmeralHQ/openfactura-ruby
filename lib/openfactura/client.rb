@@ -100,6 +100,14 @@ module Openfactura
       request(:delete, path, options)
     end
 
+    # The default Object#inspect prints every ivar, the api_key and the apikey header included, and
+    # it is what the Rails console, `pp` and debug logs show. DSL::Documents and DSL::Organizations
+    # inspect their @client through this method, so they are covered too.
+    def inspect
+      "#<#{self.class.name} environment=#{@environment.inspect} base_url=#{@base_url.inspect} " \
+        "api_key=[FILTERED]>"
+    end
+
     private
 
     def validate!

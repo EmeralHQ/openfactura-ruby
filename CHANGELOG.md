@@ -108,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   client and hid the gap
 
 ### Security
+- `Client#inspect` no longer shows the API key. The default `inspect` printed every instance
+  variable, the key and the `apikey` header included, wherever a client was inspected: the Rails
+  console, `pp`, debug logs, and the `inspect` of `client.documents` and `client.organizations`.
+  It now shows only the environment and base URL, with the key as `[FILTERED]`
 - Multi-tenant API key isolation: `Client` no longer configures the connection through shared
   class-level HTTParty state (`self.class.base_uri`/`headers`). Each client now holds its own
   immutable per-instance options and dispatches through HTTParty's module functions, so two clients
