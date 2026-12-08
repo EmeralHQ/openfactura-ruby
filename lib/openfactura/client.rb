@@ -54,14 +54,18 @@ module Openfactura
     #
     # @param api_key [String] contributor API key. Required: there is no global fallback
     # @param environment [Symbol] :sandbox (default) or :production
-    # @param timeout [Integer] request timeout in seconds
+    # @param timeout [Integer, Float] request timeout in seconds; must be positive
     # @param logger [Logger, nil] receives method/path and redacted headers; never the body
     # @param api_base_url [String, nil] overrides the environment-derived base URL
-    # @raise [Openfactura::ValidationError] if the api_key is blank or the environment is unknown
+    # @raise [Openfactura::ValidationError] if the api_key is blank, the environment is unknown or the
+    #   timeout is not a positive number
     def initialize(api_key:, environment: DEFAULT_ENVIRONMENT, timeout: DEFAULT_TIMEOUT, logger: nil,
       api_base_url: nil)
       @api_key = api_key
-      @environment = environment.nil? ? DEFAULT_ENVIRONMENT : environment.to_sym
+      # Only a String is converted: anything else that is not :sandbox or :production must reach
+      # validate! as-is and raise ValidationError, not a NoMethodError from calling to_sym on it.
+      @environment = environment.nil? ? DEFAULT_ENVIRONMENT : environment
+      @environment = @environment.to_sym if @environment.is_a?(String)
       @timeout = timeout || DEFAULT_TIMEOUT
       @logger = logger
       validate!
@@ -114,7 +118,13 @@ module Openfactura
       raise ValidationError, "API key is required" if @api_key.nil? || @api_key.to_s.strip.empty?
 
       unless VALID_ENVIRONMENTS.include?(@environment)
-        raise ValidationError, "Environment must be :sandbox or :production"
+        raise ValidationError, "Environment must be :sandbox or :production, got #{@environment.inspect}"
+      end
+
+      # A String such as "30" is rejected rather than converted: it only reaches here by mistake, and
+      # Net::HTTP would fail on it at request time instead of here.
+      unless (@timeout.is_a?(Integer) || @timeout.is_a?(Float)) && @timeout.positive?
+        raise ValidationError, "Timeout must be a positive number of seconds, got #{@timeout.inspect}"
       end
     end
 

@@ -37,7 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Migration**: `Client.new` no longer accepts a config object. `Client.new` → `Client.new(api_key: …)`;
   `client.config` is gone, replaced by the readers `#api_key`, `#environment`, `#timeout`, `#logger`
   and `#base_url`. Consumers using the `Openfactura.configure` + `Openfactura.documents` facade —
-  including the Rails initializer the generator writes — need no changes (#11, absorbs #6)
+  including the Rails initializer the generator writes — need no changes (#11, absorbs #6).
+  The constructor validates its options and raises `Openfactura::ValidationError` for a blank
+  `api_key`, an `environment` other than `:sandbox`/`:production` (as a Symbol or String), or a
+  `timeout` that is not a positive Integer or Float. A `nil` environment or timeout takes the default
 - `Openfactura.configure` now rebuilds the default client. It used to be memoized on first use, so
   every `configure` after the first request was silently ignored and the SDK kept using the old API
   key with no indication. The default client is also built under a mutex, so concurrent first calls

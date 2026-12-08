@@ -31,7 +31,7 @@ module Openfactura
 
     attr_reader api_key: String
     attr_reader environment: Symbol
-    attr_reader timeout: Integer
+    attr_reader timeout: Integer | Float
     attr_reader logger: untyped
     attr_reader base_url: String
     attr_reader documents: DSL::Documents
@@ -40,7 +40,7 @@ module Openfactura
     def initialize: (
       api_key: String,
       ?environment: (Symbol | String)?,
-      ?timeout: Integer?,
+      ?timeout: (Integer | Float)?,
       ?logger: untyped,
       ?api_base_url: String?
     ) -> void

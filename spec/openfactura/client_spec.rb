@@ -320,6 +320,26 @@ RSpec.describe Openfactura::Client do
         .to raise_error(Openfactura::ValidationError, /Environment must be/)
     end
 
+    # Un environment de otro tipo levantaba NoMethodError (no existe Integer#to_sym), que un rescue de
+    # Openfactura::ValidationError no atrapa.
+    it "rejects an environment that is neither a Symbol nor a String with ValidationError" do
+      expect { described_class.new(api_key: "k", environment: 1) }
+        .to raise_error(Openfactura::ValidationError, "Environment must be :sandbox or :production, got 1")
+    end
+
+    it "accepts a positive Integer or Float timeout and defaults a nil one to 30" do
+      expect(described_class.new(api_key: "k", timeout: 5).timeout).to eq(5)
+      expect(described_class.new(api_key: "k", timeout: 2.5).timeout).to eq(2.5)
+      expect(described_class.new(api_key: "k", timeout: nil).timeout).to eq(30)
+    end
+
+    it "rejects a timeout that is not a positive number" do
+      [0, -5, "30", Float::NAN].each do |timeout|
+        expect { described_class.new(api_key: "k", timeout: timeout) }
+          .to raise_error(Openfactura::ValidationError, /Timeout must be a positive number of seconds/)
+      end
+    end
+
     # La inmutabilidad es lo que hace seguro compartir un cliente entre threads: si nada puede
     # reasignar la api_key después de construirlo, no hay ventana donde un thread vea la del otro.
     it "is frozen, so its options cannot be swapped after construction" do

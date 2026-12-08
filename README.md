@@ -587,7 +587,7 @@ end
 |--------|------|---------|-------------|
 | `api_key` | String | `nil` | **Required.** Your Open Factura API key |
 | `environment` | Symbol | `:sandbox` | Environment: `:sandbox` or `:production` |
-| `timeout` | Integer | `30` | Request timeout in seconds |
+| `timeout` | Integer or Float | `30` | Request timeout in seconds; must be positive |
 | `logger` | Object | `nil` | Custom logger (uses Rails.logger if available) |
 | `api_base_url` | String | `nil` | Override base URL (uses environment-based URL if nil) |
 
