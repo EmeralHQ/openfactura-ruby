@@ -24,6 +24,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rspec`, `rubocop` and `rake build` straight away. Development-only change
 
 ### Changed
+- **`Openfactura::Client` is now per-instance and self-contained. Breaking.** It takes its options as
+  keyword arguments — `Client.new(api_key:, environment:, timeout:, logger:, api_base_url:)` — instead
+  of reading `Openfactura::Config`, and it is frozen once built. Nothing is consulted at request time,
+  so two clients with different keys are fully independent and a client is safe to share across
+  threads. Each client exposes its own `#documents` and `#organizations`, which makes multi-tenant
+  applications possible:
+  ```ruby
+  client = Openfactura::Client.new(api_key: tenant.key, environment: :production)
+  client.documents.emit(dte: dte, issuer: issuer)
+  ```
+  **Migration**: `Client.new` no longer accepts a config object. `Client.new` → `Client.new(api_key: …)`;
+  `client.config` is gone, replaced by the readers `#api_key`, `#environment`, `#timeout`, `#logger`
+  and `#base_url`. Consumers using the `Openfactura.configure` + `Openfactura.documents` facade —
+  including the Rails initializer the generator writes — need no changes (#11, absorbs #6).
+  The constructor validates its options and raises `Openfactura::ValidationError` for a blank
+  `api_key`, an `environment` other than `:sandbox`/`:production` (as a Symbol or String), or a
+  `timeout` that is not a positive Integer or Float. A `nil` environment or timeout takes the default
+- `Openfactura.configure` now rebuilds the default client. It used to be memoized on first use, so
+  every `configure` after the first request was silently ignored and the SDK kept using the old API
+  key with no indication. The default client is also built under a mutex, so concurrent first calls
+  cannot each construct one
+- `Openfactura::Config` survives as the source of defaults for the facade's default client only; it
+  is read exactly once, when that client is built. Its public accessors are unchanged, plus a new
+  `Config.to_client_options`. `Config::ENVIRONMENT_URLS` is now the single environment → base URL
+  lookup table shared with `Client`
 - Expanded `CLAUDE.md` with testing, RuboCop, backward-compatibility and secret-handling rules
 - Integration specs no longer run in the default `bundle exec rspec` suite. They hit the real
   sandbox and need credentials; opt in with `RUN_INTEGRATION=1` or `--tag integration`
@@ -86,6 +111,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   client and hid the gap
 
 ### Security
+- `Client#inspect` no longer shows the API key. The default `inspect` printed every instance
+  variable, the key and the `apikey` header included, wherever a client was inspected: the Rails
+  console, `pp`, debug logs, and the `inspect` of `client.documents` and `client.organizations`.
+  It now shows only the environment and base URL, with the key as `[FILTERED]`
 - Multi-tenant API key isolation: `Client` no longer configures the connection through shared
   class-level HTTParty state (`self.class.base_uri`/`headers`). Each client now holds its own
   immutable per-instance options and dispatches through HTTParty's module functions, so two clients
