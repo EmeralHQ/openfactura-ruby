@@ -72,7 +72,7 @@ RSpec.describe "openfactura.gemspec" do
     # El .gem publicado llevaba 32 archivos de spec y 15 de .claude/ contra 22 de lib/: la lista de
     # exclusión heredada de Bundler cubría test/, pero este repo usa spec/.
     it "does not ship development-only files to consumers" do
-      leaked = gemspec.files.grep(%r{\A(spec|script|docs|\.claude|\.github)/|\A(CLAUDE\.md|Rakefile|\.rubocop|\.rspec|\.ruby-lsp)})
+      leaked = gemspec.files.grep(%r{\A(spec|script|docs|\.agents|\.claude|\.github)/|\A(CLAUDE\.md|Rakefile|\.rubocop|\.rspec|\.ruby-lsp)})
 
       expect(leaked).to be_empty, "archivos de desarrollo en el gem publicable: #{leaked.join(', ')}"
     end

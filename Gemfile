@@ -15,8 +15,8 @@ gem "debug", "~> 1.8"
 gem "factory_bot", "~> 6.2"
 gem "rspec", "~> 3.12"
 gem "ruby-lsp", "~> 0.15"
-gem "simplecov", "~> 0.22", require: false
-gem "webmock", "~> 3.18"
+gem "simplecov", "~> 1.3", require: false
+gem "webmock", "~> 4.4"
 
 # railties is a dev-only dependency: it provides Rails::Railtie and Rails::Generators
 # so the Railtie and install generator (the gem's Rails integration) can be tested

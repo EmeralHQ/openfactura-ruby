@@ -24,3 +24,7 @@
 .claude/settings.local.json
 .claude/mcp.json
 .claude/scheduled_tasks.lock
+
+# Amp
+# Los portales los escribe cada orb al levantar servicios: son locales, no se versionan.
+.amp/portals/

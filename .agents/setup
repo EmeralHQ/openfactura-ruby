@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Prepara un orb de Amp para trabajar en el gem: Ruby (>= 3.3, el piso del gemspec) y las gemas del
+# Gemfile, para que `bundle exec rspec`, `rubocop` y `rake build` corran sin instalar nada antes.
+# Corre en orbs nuevos y sobre snapshots viejos: cada paso salta lo que ya está hecho.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() {
+  printf '==> %s\n' "$1"
+  local start=$SECONDS
+  "${@:2}"
+  printf '    %ss\n' "$((SECONDS - start))"
+}
+
+# ruby-dev y build-essential compilan las extensiones nativas del Gemfile (debug, prism, json...).
+install_packages() {
+  local missing=()
+  for pkg in ruby ruby-dev ruby-bundler build-essential; do
+    dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || missing+=("$pkg")
+  done
+  if ((${#missing[@]})); then
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+  fi
+}
+
+check_ruby() {
+  ruby -e 'abort "Ruby #{RUBY_VERSION} < 3.3: el gemspec exige >= 3.3" if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.3")'
+  ruby -v
+}
+
+# Las gemas van al home y no a la Ruby del sistema (que pediría sudo) ni a vendor/ (que no está en
+# .gitignore). Sin Gemfile.lock versionado, el primer install resuelve las versiones más nuevas, como
+# la CI; en un snapshot viejo reusa el lock local y solo instala lo que cambió en el Gemfile.
+install_gems() {
+  bundle config set --global path "$HOME/.bundle/gems"
+  bundle config set --global jobs "$(nproc)"
+  bundle install --quiet
+}
+
+step "Paquetes del sistema" install_packages
+step "Ruby" check_ruby
+step "Gemas (bundle install)" install_gems
