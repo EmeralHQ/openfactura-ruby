@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Minimum Ruby raised to 3.3** (`required_ruby_version >= 3.3.0`, was `>= 3.1.0`). Ruby 3.1 and
   3.2 are both end-of-life. **Breaking for consumers still on 3.1/3.2**; with the gem in `0.x` this
   ships as a minor bump (next release: `0.2.0`)
+- Development dependencies upgraded to SimpleCov 1.3 (from 0.22) and WebMock 4.4 (from 3.x). The
+  SimpleCov config uses the 1.x names `skip` and `group` instead of the deprecated `add_filter` and
+  `add_group`. Development-only change: no runtime or public API impact
 
 ### Removed
 - `rubocop-rails` and `rubocop-rails-omakase` development dependencies, unused after the style change
