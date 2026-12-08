@@ -95,6 +95,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request options — including the `apikey` header and the DTE payload with real RUTs and amounts —
   at debug level; it now logs only method, path and non-sensitive headers, with the apikey redacted
   to `[FILTERED]` and the request body never logged (#7)
+- The `httparty` runtime dependency now requires `>= 0.24.3, < 1.0` (was `~> 0.21`). Versions before
+  0.24.0 are affected by CVE-2025-68696 (SSRF that can leak API keys when a request path is an absolute
+  URL); the gem's own requests always build `base_url + "/v2/..."`, so they were not exposed, but the
+  floor keeps a consumer's resolution, and `bundler-audit`, off the vulnerable range. Versions before
+  0.24.3 also break with json 3.x: they pass the removed `quirks_mode:` option to `JSON.parse`, so
+  every JSON response from the API raised `ArgumentError`
 
 ## [0.1.0] - 2025-11-10
 
