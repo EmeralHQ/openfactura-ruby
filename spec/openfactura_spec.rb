@@ -102,11 +102,13 @@ RSpec.describe Openfactura do
         config.environment = :production
         config.timeout = 45
         config.logger = logger
+        config.max_retries = 0
       end
 
       client = described_class.client
       expect(client.environment).to eq(:production)
       expect(client.timeout).to eq(45)
+      expect(client.max_retries).to eq(0)
       expect(client.logger).to be(logger)
       expect(client.base_url).to eq(Openfactura::Config::PRODUCTION_URL)
     ensure
@@ -114,6 +116,7 @@ RSpec.describe Openfactura do
         config.environment = :sandbox
         config.timeout = 30
         config.logger = nil
+        config.max_retries = 2
       end
     end
   end

@@ -17,6 +17,9 @@ Openfactura.configure do |config|
   # Optional: Set custom timeout (default: 30 seconds)
   # config.timeout = 30
 
+  # Optional: Retries after a 429 or 5xx (default: 2; 0 disables them)
+  # config.max_retries = 2
+
   # Optional: Set custom logger (default: nil, uses Rails.logger if available)
   # config.logger = Rails.logger
 

@@ -52,6 +52,9 @@ RSpec.configure do |config|
   config.before(:each) do |example|
     unless example.metadata[:integration]
       WebMock.disable_net_connect!(allow_localhost: true)
+      # Client backs off with Kernel.sleep between retries of a 429/5xx: no unit spec waits for real.
+      # Specs that care about the delay assert on this stub.
+      allow(Kernel).to receive(:sleep)
     end
   end
 
