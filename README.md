@@ -483,6 +483,30 @@ rescue Openfactura::ApiError => e
 end
 ```
 
+### Recovering a DTE After a Retry (OF-06)
+
+`emit` always sends an `Idempotency-Key` (generated if you don't pass one), and the API remembers it
+for **24 hours**. If an emission times out, the document may have been emitted anyway. Retry with the
+**same** key: the API answers `OF-06` instead of emitting again, and the error carries the token of
+the document it already emitted. Use it to fetch that document:
+
+```ruby
+key = invoice.idempotency_key # store it before calling emit, so a retry can reuse it
+
+begin
+  response = Openfactura.documents.emit(dte: dte, issuer: issuer, idempotency_key: key)
+  invoice.update!(token: response.token, folio: response.folio)
+rescue Openfactura::DocumentError => e
+  raise unless e.code == "OF-06" && e.token
+
+  # Already emitted: recover it instead of emitting a second one
+  emitted = Openfactura.documents.find_by_token(token: e.token, value: "json")
+  invoice.update!(token: e.token, folio: emitted.folio)
+end
+```
+
+Retry within the 24 hours. After that the key expires and the same request emits a **second** DTE.
+
 ### Error Codes
 
 The gem includes a complete mapping of Open Factura error codes:

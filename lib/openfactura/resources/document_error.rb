@@ -25,13 +25,16 @@ module Openfactura
       "OF-23" => "DTE no soportado. Se bloquea envio de RVD(ex RCOF) y la emisión de boletas, ya sea por que el usuario se encuentra emitiendo con el SII, el usuario solicito la baja o se esta corrigiendo el folio siguiente del DTE (bloqueo temporal)"
     }.freeze
 
-    attr_reader :code, :details
+    # token: on OF-06 (repeated Idempotency-Key) the API returns the token of the DTE it already
+    # emitted, so the caller can recover it with `find_by_token` instead of emitting again. nil otherwise.
+    attr_reader :code, :details, :token
 
     # Initialize DocumentError from API error response
     # @param attributes [Hash] Hash with error structure from API
     def initialize(attributes = {})
       error_data = attributes[:error] || attributes["error"] || attributes
       @code = error_data[:code] || error_data["code"]
+      @token = error_data[:token] || error_data["token"]
       @error_message = error_data[:message] || error_data["message"] || self.class.error_description(@code)
       @details = normalize_details(error_data[:details] || error_data["details"] || [])
 
@@ -90,7 +93,8 @@ module Openfactura
         message: message,
         code: @code,
         description: error_description,
-        details: @details
+        details: @details,
+        token: @token
       }.compact
     end
 

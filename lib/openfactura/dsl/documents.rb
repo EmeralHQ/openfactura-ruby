@@ -5,6 +5,7 @@ require_relative "issuer"
 require "date"
 require "json"
 require "securerandom"
+require "uri"
 
 module Openfactura
   module DSL
@@ -94,7 +95,9 @@ module Openfactura
           raise ArgumentError, "value must be one of: #{valid_values.join(', ')}"
         end
 
-        path = "/v2/dte/document/#{token}/#{value_normalized}"
+        # The token is caller input interpolated into the path: escape it so a "/", "?" or "#" can't
+        # point the request at a different endpoint.
+        path = "/v2/dte/document/#{URI.encode_uri_component(token)}/#{value_normalized}"
         response_data = @client.get(path)
 
         Openfactura::DocumentQueryResponse.new(
