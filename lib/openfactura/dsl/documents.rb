@@ -3,7 +3,6 @@
 require_relative "dte"
 require_relative "issuer"
 require "date"
-require "json"
 require "securerandom"
 require "uri"
 
@@ -48,24 +47,11 @@ module Openfactura
           response.idempotency_key = idempotency_key
           response
         rescue Openfactura::ApiError => e
-          # Check if response contains Open Factura error format: { "error": { "message": "...", "code": "...", "details": [...] } }
-          if e.response_body
-            begin
-              error_data = if e.response_body.is_a?(Hash)
-                e.response_body
-              elsif e.response_body.is_a?(String)
-                JSON.parse(e.response_body)
-              end
+          # A body in the OF-xx format { "error": { "message", "code", "details" } } becomes a
+          # DocumentError; anything else stays the ApiError, which carries the raw body.
+          payload = ErrorPayload.parse(e.response_body)
+          raise Openfactura::DocumentError.new(payload.data) if payload&.error_object
 
-              # If error_data has an 'error' key with the Open Factura format, convert to DocumentError
-              if error_data && (error_data[:error] || error_data["error"])
-                raise Openfactura::DocumentError.new(error_data)
-              end
-            rescue JSON::ParserError
-              # If JSON parsing fails, just raise the original ApiError (which will include the body)
-            end
-          end
-          # Re-raise ApiError (it now includes response_body in the message via to_s override)
           raise
         end
       end

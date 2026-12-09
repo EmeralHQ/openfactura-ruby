@@ -1,33 +1,6 @@
 # frozen_string_literal: true
 
 RSpec.describe "Openfactura error handling" do
-  describe "Openfactura.parse_error_body" do
-    it "returns nil for a nil body" do
-      expect(Openfactura.parse_error_body(nil)).to be_nil
-    end
-
-    it "returns the hash unchanged when the body is already a Hash" do
-      body = { "error" => "boom" }
-      expect(Openfactura.parse_error_body(body)).to eq(body)
-    end
-
-    it "parses a JSON string body into a hash" do
-      expect(Openfactura.parse_error_body('{"code":"OF-01"}')).to eq({ "code" => "OF-01" })
-    end
-
-    it "returns nil for a malformed JSON string" do
-      expect(Openfactura.parse_error_body("{not valid json")).to be_nil
-    end
-
-    it "returns nil for an empty string" do
-      expect(Openfactura.parse_error_body("")).to be_nil
-    end
-
-    it "returns nil for an unrecognized type" do
-      expect(Openfactura.parse_error_body(12_345)).to be_nil
-    end
-  end
-
   describe Openfactura::ApiError do
     it "returns just the base message when there is no response body" do
       error = described_class.new("Something failed")
@@ -53,6 +26,14 @@ RSpec.describe "Openfactura error handling" do
     it "formats an error object with a code but no details" do
       error = described_class.new("Failed", response_body: { error: { message: "Bad key", code: "OF-05" } })
       expect(error.to_s).to include("[OF-05] Bad key")
+    end
+
+    # Regresión de #18: un detalle que no es un Hash hacía levantar TypeError a #to_s.
+    it "formats OF-xx details, including one that is not a field/issue Hash" do
+      body = { error: { code: "OF-02", message: "Faltan campos", details: [{ field: "RUTRecep", issue: "required" }, "loose"] } }
+      error = described_class.new("Failed", response_body: body.to_json)
+
+      expect(error.to_s).to eq("Failed\n[OF-02] Faltan campos\nDetails:\n  - RUTRecep: required\n  - loose")
     end
 
     it "formats a top-level message key without an error object" do

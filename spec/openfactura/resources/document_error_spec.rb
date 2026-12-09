@@ -83,6 +83,13 @@ RSpec.describe Openfactura::DocumentError do
       expect(error.details.first[:issue]).to eq("Campo requerido")
       expect(error.details.last[:field]).to eq("Detalle.0.NmbItem")
     end
+
+    # Regresión de #18: un detalle que no es un Hash levantaba TypeError al construir el error.
+    it "keeps a detail that is not a field/issue Hash as its issue" do
+      error = described_class.new(error: { code: "OF-02", message: "Faltan campos", details: ["RUTRecep requerido"] })
+
+      expect(error.details).to eq([{ issue: "RUTRecep requerido" }])
+    end
   end
 
   describe ".error_description" do

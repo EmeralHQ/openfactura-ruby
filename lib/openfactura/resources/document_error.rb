@@ -30,13 +30,14 @@ module Openfactura
     attr_reader :code, :details, :token
 
     # Initialize DocumentError from API error response
-    # @param attributes [Hash] Hash with error structure from API
+    # @param attributes [Hash] the API body `{ error: { code, message, details, token } }`, or the error object itself
     def initialize(attributes = {})
-      error_data = attributes[:error] || attributes["error"] || attributes
-      @code = error_data[:code] || error_data["code"]
-      @token = error_data[:token] || error_data["token"]
-      @error_message = error_data[:message] || error_data["message"] || self.class.error_description(@code)
-      @details = normalize_details(error_data[:details] || error_data["details"] || [])
+      payload = ErrorPayload.new(attributes)
+      payload = ErrorPayload.new({ error: attributes }) unless payload.error_object
+      @code = payload.code
+      @token = payload.token
+      @error_message = payload.object_message || self.class.error_description(@code)
+      @details = normalize_details(payload.details)
 
       # Set message for StandardError
       super(@error_message)
@@ -114,9 +115,9 @@ module Openfactura
     # @param details [Array] Details array from API
     # @return [Array] Normalized details array
     def normalize_details(details)
-      return [] unless details.is_a?(Array)
-
       details.map do |detail|
+        next { issue: detail.to_s } unless detail.is_a?(Hash)
+
         {
           field: detail[:field] || detail["field"],
           issue: detail[:issue] || detail["issue"]
