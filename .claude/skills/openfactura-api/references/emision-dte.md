@@ -861,6 +861,13 @@ Estructura de cada elemento de `details`:
 }
 ```
 
+> **Observado en el sandbox (2026-12-09), distinto de la doc:** el `token` no viene en `error.token` sino como un elemento de `details`. Es el mismo token de la primera emisión, y no se emite un segundo folio. El gem lee ambos lugares (`DocumentError#token`).
+>
+> ```json
+> { "error": { "message": "Este DTE ya fue emitido (Idempotency-Key)", "code": "OF-06",
+>              "details": [{ "field": "token", "issue": "49b78fe5…" }] } }
+> ```
+
 **403 — Autenticación inválida (apikey incorrecta):**
 
 ```json

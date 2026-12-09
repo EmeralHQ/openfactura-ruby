@@ -59,6 +59,25 @@ RSpec.describe "Documents#emit error path (real HTTP)" do
       end
   end
 
+  # The sandbox does not follow the documented `error.token`: verified on 2026-12-09, it sends the
+  # token as a detail. Without reading it there, DocumentError#token was nil against the real API.
+  it "reads the OF-06 token from details, where the sandbox actually sends it" do
+    token = "49b78fe53dd3052301df13210726238ddc646cf1c2890422df9a3866b15e99c2"
+    stub_emit(
+      status: 400,
+      body: {
+        error: {
+          message: "Este DTE ya fue emitido (Idempotency-Key)",
+          code: "OF-06",
+          details: [{ field: "token", issue: token }],
+        },
+      }.to_json,
+    )
+
+    expect { Openfactura.documents.emit(dte: dte, issuer: issuer, idempotency_key: "retry-key") }
+      .to raise_error(Openfactura::DocumentError) { |error| expect(error.token).to eq(token) }
+  end
+
   it "makes that DocumentError catchable as Openfactura::Error" do
     stub_emit(status: 400, body: of02_body)
 
