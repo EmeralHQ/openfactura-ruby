@@ -15,7 +15,15 @@ module Openfactura
 
     DEFAULT_ENVIRONMENT = :sandbox
     DEFAULT_TIMEOUT = 30
+    DEFAULT_MAX_RETRIES = 2
     VALID_ENVIRONMENTS = %i[sandbox production].freeze
+
+    # Backoff when a 429 does not say how long to wait, and for 5xx: RETRY_BASE_DELAY * 2^(n-1) seconds
+    # before retry n, plus up to RETRY_BASE_DELAY of random jitter so concurrent clients spread out.
+    RETRY_BASE_DELAY = 0.5
+    # The API puts the wait in the 429 body text, not in a Retry-After header:
+    # { "statusCode": 429, "message": "Rate limit is exceeded. Try again in X seconds." }
+    RETRY_AFTER_PATTERN = /try again in (\d+(?:\.\d+)?) seconds?/i
 
     # Transport-level failures, the only exceptions this client translates into ApiError. Everything
     # else propagates untouched: an ApiError from handle_response keeps its status_code and
@@ -43,6 +51,8 @@ module Openfactura
 
     attr_reader :api_key, :environment, :timeout, :logger, :base_url, :documents, :organizations
 
+    attr_reader :max_retries
+
     # A self-contained, immutable client. Every option it needs is passed in and frozen here, so a
     # request never consults global state: two clients built with different keys are fully
     # independent, and a client is safe to share across threads (see #11).
@@ -57,10 +67,13 @@ module Openfactura
     # @param timeout [Integer, Float] request timeout in seconds; must be positive
     # @param logger [Logger, nil] receives method/path and redacted headers; never the body
     # @param api_base_url [String, nil] overrides the environment-derived base URL
-    # @raise [Openfactura::ValidationError] if the api_key is blank, the environment is unknown or the
-    #   timeout is not a positive number
+    # @param max_retries [Integer] retries after a 429 or 5xx (default 2; 0 disables them). A GET is
+    #   always retried; a POST only when it carries an Idempotency-Key, which `Documents#emit` always
+    #   sends, so a retried emission cannot get a second folio
+    # @raise [Openfactura::ValidationError] if the api_key is blank, the environment is unknown, the
+    #   timeout is not a positive number or max_retries is not a non-negative Integer
     def initialize(api_key:, environment: DEFAULT_ENVIRONMENT, timeout: DEFAULT_TIMEOUT, logger: nil,
-      api_base_url: nil)
+      api_base_url: nil, max_retries: DEFAULT_MAX_RETRIES)
       @api_key = api_key
       # Only a String is converted: anything else that is not :sandbox or :production must reach
       # validate! as-is and raise ValidationError, not a NoMethodError from calling to_sym on it.
@@ -68,6 +81,7 @@ module Openfactura
       @environment = @environment.to_sym if @environment.is_a?(String)
       @timeout = timeout || DEFAULT_TIMEOUT
       @logger = logger
+      @max_retries = max_retries.nil? ? DEFAULT_MAX_RETRIES : max_retries
       validate!
 
       @base_url = api_base_url || Config::ENVIRONMENT_URLS.fetch(@environment)
@@ -126,10 +140,45 @@ module Openfactura
       unless (@timeout.is_a?(Integer) || @timeout.is_a?(Float)) && @timeout.positive?
         raise ValidationError, "Timeout must be a positive number of seconds, got #{@timeout.inspect}"
       end
+
+      unless @max_retries.is_a?(Integer) && !@max_retries.negative?
+        raise ValidationError, "max_retries must be a non-negative Integer, got #{@max_retries.inspect}"
+      end
     end
 
+    # Retries a 429 or 5xx up to max_retries times, then raises the last error. Other errors, including
+    # transport failures, are not retried here.
     def request(method, path, options = {})
       merged = build_options(options)
+      attempt = 0
+
+      begin
+        perform(method, path, merged)
+      rescue Openfactura::RateLimitError, Openfactura::ServerError => e
+        raise unless attempt < @max_retries && retryable?(method, merged[:headers])
+
+        attempt += 1
+        delay = retry_delay(e, attempt)
+        @logger&.warn("[OpenFactura] #{e.class.name.split("::").last}, retry #{attempt}/#{@max_retries} in #{delay.round(2)}s")
+        Kernel.sleep(delay)
+        retry
+      end
+    end
+
+    # A GET has no side effects. A POST is only safe to repeat with an Idempotency-Key: the API then
+    # answers a repeat with OF-06 (and the token of the DTE it already emitted) instead of emitting again.
+    def retryable?(method, headers)
+      method == :get || (method == :post && headers.any? { |key, _| key.to_s.casecmp?("Idempotency-Key") })
+    end
+
+    def retry_delay(error, attempt)
+      seconds = error.message[RETRY_AFTER_PATTERN, 1] if error.is_a?(Openfactura::RateLimitError)
+      return seconds.to_f if seconds
+
+      (RETRY_BASE_DELAY * (2**(attempt - 1))) + Random.rand(RETRY_BASE_DELAY)
+    end
+
+    def perform(method, path, merged)
       log_request(method, path, merged)
 
       begin

@@ -241,6 +241,90 @@ RSpec.describe Openfactura::Client do
     end
   end
 
+  # #14: la API limita a 3 req/s y 100 req/min. Kernel.sleep está stubbeado en spec_helper, así que
+  # estos specs afirman cuánto esperaría el cliente sin esperar de verdad.
+  describe "retry on 429 and 5xx" do
+    def json_response(status, body)
+      { status: status, body: body.to_json, headers: { "Content-Type" => "application/json" } }
+    end
+
+    let(:ok) { json_response(200, { ok: true }) }
+
+    it "waits the seconds a 429 asks for, then retries" do
+      request = stub_request(:get, "#{base_url}/v1/test")
+        .to_return(json_response(429, { statusCode: 429, message: "Rate limit is exceeded. Try again in 2 seconds." }), ok)
+
+      expect(client.get("/v1/test")).to eq("ok" => true)
+      expect(request).to have_been_requested.twice
+      expect(Kernel).to have_received(:sleep).with(2.0).once
+    end
+
+    it "backs off exponentially when a 429 does not say how long to wait" do
+      waits = []
+      allow(Kernel).to receive(:sleep) { |seconds| waits << seconds }
+      stub_request(:get, "#{base_url}/v1/test")
+        .to_return(json_response(429, { message: "API rate limit exceeded" }), json_response(429, { message: "API rate limit exceeded" }), ok)
+
+      expect(client.get("/v1/test")).to eq("ok" => true)
+      expect(waits.length).to eq(2)
+      expect(waits[0]).to be >= 0.5
+      expect(waits[0]).to be < 1.0
+      expect(waits[1]).to be >= 1.0
+      expect(waits[1]).to be < 1.5
+    end
+
+    it "retries a 5xx" do
+      request = stub_request(:get, "#{base_url}/v1/test").to_return({ status: 503, body: "" }, ok)
+
+      expect(client.get("/v1/test")).to eq("ok" => true)
+      expect(request).to have_been_requested.twice
+    end
+
+    { 400 => Openfactura::ApiError, 401 => Openfactura::AuthenticationError, 404 => Openfactura::NotFoundError }
+      .each do |status, error_class|
+        it "does not retry a #{status}" do
+          request = stub_request(:get, "#{base_url}/v1/test").to_return(json_response(status, { message: "no" }), ok)
+
+          expect { client.get("/v1/test") }.to raise_error(error_class)
+          expect(request).to have_been_requested.once
+          expect(Kernel).not_to have_received(:sleep)
+        end
+      end
+
+    it "raises the last error once the retries run out" do
+      request = stub_request(:get, "#{base_url}/v1/test")
+        .to_return(json_response(429, { message: "Rate limit is exceeded. Try again in 1 seconds." }))
+
+      expect { client.get("/v1/test") }.to raise_error(Openfactura::RateLimitError, /Try again in 1 seconds/)
+      expect(request).to have_been_requested.times(3)
+    end
+
+    it "does not retry at all with max_retries: 0" do
+      no_retry = described_class.new(api_key: "test-api-key", max_retries: 0)
+      request = stub_request(:get, "#{base_url}/v1/test").to_return({ status: 503, body: "" }, ok)
+
+      expect { no_retry.get("/v1/test") }.to raise_error(Openfactura::ServerError)
+      expect(request).to have_been_requested.once
+    end
+
+    # Repetir un POST sin Idempotency-Key podría crear el recurso dos veces.
+    it "does not retry a POST without an Idempotency-Key" do
+      request = stub_request(:post, "#{base_url}/v1/test").to_return({ status: 503, body: "" }, ok)
+
+      expect { client.post("/v1/test", body: {}) }.to raise_error(Openfactura::ServerError)
+      expect(request).to have_been_requested.once
+    end
+
+    it "retries a POST that carries an Idempotency-Key, whatever its case" do
+      request = stub_request(:post, "#{base_url}/v1/test")
+        .with(headers: { "Idempotency-Key" => "key-1" })
+        .to_return({ status: 503, body: "" }, ok)
+
+      expect(client.post("/v1/test", body: {}, headers: { "idempotency-key" => "key-1" })).to eq("ok" => true)
+      expect(request).to have_been_requested.twice
+    end
+  end
+
   describe "request logging (secret redaction)" do
     let(:output) { StringIO.new }
     let(:logger) { Logger.new(output, level: Logger::DEBUG) }
@@ -350,6 +434,19 @@ RSpec.describe Openfactura::Client do
       [0, -5, "30", Float::NAN].each do |timeout|
         expect { described_class.new(api_key: "k", timeout: timeout) }
           .to raise_error(Openfactura::ValidationError, /Timeout must be a positive number of seconds/)
+      end
+    end
+
+    it "defaults max_retries to 2, also for nil, and accepts 0" do
+      expect(described_class.new(api_key: "k").max_retries).to eq(2)
+      expect(described_class.new(api_key: "k", max_retries: nil).max_retries).to eq(2)
+      expect(described_class.new(api_key: "k", max_retries: 0).max_retries).to eq(0)
+    end
+
+    it "rejects a max_retries that is not a non-negative Integer" do
+      [-1, 1.5, "2"].each do |max_retries|
+        expect { described_class.new(api_key: "k", max_retries: max_retries) }
+          .to raise_error(Openfactura::ValidationError, /max_retries must be a non-negative Integer/)
       end
     end
 

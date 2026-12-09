@@ -93,6 +93,9 @@ Openfactura.configure do |config|
   # Optional: Request timeout in seconds (default: 30)
   # config.timeout = 30
 
+  # Optional: Retries after a 429 or 5xx (default: 2; 0 disables them)
+  # config.max_retries = 2
+
   # Optional: Custom logger (default: nil, uses Rails.logger if available)
   # config.logger = Rails.logger
 
@@ -614,8 +617,25 @@ end
 | `timeout` | Integer or Float | `30` | Request timeout in seconds; must be positive |
 | `logger` | Object | `nil` | Custom logger (uses Rails.logger if available) |
 | `api_base_url` | String | `nil` | Override base URL (uses environment-based URL if nil) |
+| `max_retries` | Integer | `2` | Retries after a 429 or 5xx; `0` disables them (see below) |
 
 Reconfiguring rebuilds the default client, so a later `Openfactura.configure` takes effect.
+
+### Retries
+
+The API allows **3 requests per second and 100 per minute** and answers `429` above that. The client
+retries a `429` or a `5xx` up to `max_retries` times (2 by default) before raising
+`Openfactura::RateLimitError` or `Openfactura::ServerError`:
+
+- On a `429` it waits the seconds the API asks for (`"Try again in X seconds"`). When the message
+  doesn't say, and on a `5xx`, it backs off exponentially: about 0.5 s, then 1 s, plus random jitter.
+- A `GET` is always retried. A `POST` is retried only when it sends an `Idempotency-Key`, which
+  `documents.emit` always does. If the first attempt did emit before failing, the retry gets `OF-06`
+  instead of a second DTE: see [Recovering a DTE After a Retry](#recovering-a-dte-after-a-retry-of-06).
+- Other errors (`400`, `401`, `404`, timeouts, connection failures) are not retried.
+
+A retry blocks the calling thread while it waits. In a background job that has its own retry, set
+`max_retries: 0` to avoid stacking both.
 
 ### Multi-tenant applications
 
@@ -628,8 +648,9 @@ use them concurrently:
 client = Openfactura::Client.new(
   api_key:     tenant.openfactura_api_key,
   environment: Rails.env.production? ? :production : :sandbox,
-  timeout:     30,          # optional
-  logger:      Rails.logger # optional
+  timeout:     30,           # optional
+  logger:      Rails.logger, # optional
+  max_retries: 2             # optional
 )
 
 client.documents.emit(dte: dte, issuer: issuer)
