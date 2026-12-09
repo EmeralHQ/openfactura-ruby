@@ -27,6 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   response can now recover that document with `find_by_token` instead of leaving it without a
   record or emitting a second one after the key expires. `#to_h` includes `:token` when present;
   it is `nil` on every other error (#42)
+- **Retries on `429` and `5xx`, on by default. Breaking (changes a default).** The client used to fail
+  on the first `429`, although the API limits callers to 3 requests per second and 100 per minute.
+  It now retries a `429` or `5xx` up to `max_retries` times (new `Client.new` keyword and
+  `Openfactura.configure` setting, default `2`, `0` disables it) and then raises the original
+  `RateLimitError`/`ServerError`. On a `429` it waits the seconds the message asks for
+  (`"Try again in X seconds"`, the API sends no `Retry-After` header); otherwise it backs off
+  exponentially with jitter. A `GET` is always retried; a `POST` only when it sends an
+  `Idempotency-Key`, which `documents.emit` always does, so a retried emission gets `OF-06` and the
+  token of the DTE already emitted instead of a second folio. `400`/`401`/`404` and transport
+  failures are not retried. **Migration**: applications with their own retry around these errors
+  should pass `max_retries: 0`, or attempts multiply (#14)
 
 ### Changed
 - **`Openfactura::Client` is now per-instance and self-contained. Breaking.** It takes its options as

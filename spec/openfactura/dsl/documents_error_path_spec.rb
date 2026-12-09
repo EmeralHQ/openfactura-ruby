@@ -59,6 +59,20 @@ RSpec.describe "Documents#emit error path (real HTTP)" do
       end
   end
 
+  # #14: the retry resends the same Idempotency-Key. If the first attempt did emit before its 5xx,
+  # the retry gets OF-06, which is not retried and surfaces with the token to recover the DTE.
+  it "retries a 5xx with the same Idempotency-Key and surfaces the OF-06 token it gets back" do
+    token = "c1c13d37566dbdab5a984ab5ebf5e461fba577a3084e44a52151d25a7ded63a8"
+    of06 = { error: { message: "Este DTE ya fue emitido (Idempotency-Key)", code: "OF-06", token: token } }.to_json
+    request = stub_request(:post, "#{Openfactura::Config.base_url}/v2/dte/document")
+      .with(headers: { "Idempotency-Key" => "retry-key" })
+      .to_return({ status: 503, body: "" }, { status: 400, body: of06, headers: { "Content-Type" => "application/json" } })
+
+    expect { Openfactura.documents.emit(dte: dte, issuer: issuer, idempotency_key: "retry-key") }
+      .to raise_error(Openfactura::DocumentError) { |error| expect(error.token).to eq(token) }
+    expect(request).to have_been_requested.twice
+  end
+
   it "makes that DocumentError catchable as Openfactura::Error" do
     stub_emit(status: 400, body: of02_body)
 

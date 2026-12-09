@@ -19,6 +19,8 @@ module Openfactura
     def self.logger=: (untyped) -> untyped
     def self.api_base_url: () -> String?
     def self.api_base_url=: (String?) -> String?
+    def self.max_retries: () -> Integer
+    def self.max_retries=: (Integer) -> Integer
     def self.base_url: () -> String
     def self.validate!: () -> void
     def self.to_client_options: () -> Hash[Symbol, untyped]
@@ -27,12 +29,16 @@ module Openfactura
   class Client
     DEFAULT_ENVIRONMENT: Symbol
     DEFAULT_TIMEOUT: Integer
+    DEFAULT_MAX_RETRIES: Integer
     VALID_ENVIRONMENTS: Array[Symbol]
+    RETRY_BASE_DELAY: Float
+    RETRY_AFTER_PATTERN: Regexp
 
     attr_reader api_key: String
     attr_reader environment: Symbol
     attr_reader timeout: Integer | Float
     attr_reader logger: untyped
+    attr_reader max_retries: Integer
     attr_reader base_url: String
     attr_reader documents: DSL::Documents
     attr_reader organizations: DSL::Organizations
@@ -42,7 +48,8 @@ module Openfactura
       ?environment: (Symbol | String)?,
       ?timeout: (Integer | Float)?,
       ?logger: untyped,
-      ?api_base_url: String?
+      ?api_base_url: String?,
+      ?max_retries: Integer?
     ) -> void
 
     def get: (String path, ?Hash[Symbol, untyped] options) -> untyped

@@ -24,6 +24,7 @@ module Openfactura
     setting :timeout, default: 30
     setting :logger, default: nil
     setting :api_base_url, default: nil # Override base URL if needed
+    setting :max_retries, default: 2 # Retries after a 429 or 5xx; 0 disables them
 
     # Class method accessors that delegate to config instance
     class << self
@@ -67,6 +68,14 @@ module Openfactura
         config.api_base_url = value
       end
 
+      def max_retries
+        config.max_retries
+      end
+
+      def max_retries=(value)
+        config.max_retries = value
+      end
+
       # Get the base URL based on environment
       def base_url
         return api_base_url if api_base_url
@@ -88,6 +97,7 @@ module Openfactura
           timeout: timeout,
           logger: logger,
           api_base_url: api_base_url,
+          max_retries: max_retries,
         }
       end
 
