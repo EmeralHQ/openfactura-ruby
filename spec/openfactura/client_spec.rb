@@ -226,6 +226,19 @@ RSpec.describe Openfactura::Client do
 
       expect { client.post("/v1/test", body: {}) }.to raise_error(Openfactura::ApiError, /plain text failure/)
     end
+
+    # Regresión de #18: un body JSON válido que no es un objeto hacía que el parseo indexara un
+    # String o un Array con un Symbol, y el cliente levantaba TypeError en vez del error tipado.
+    { 401 => Openfactura::AuthenticationError, 400 => Openfactura::ApiError }.each do |status, error_class|
+      it "raises #{error_class} with the raw body when a #{status} body is JSON but not an object" do
+        stub_request(:get, "#{base_url}/v1/test")
+          .to_return(status: status, body: '"Unauthorized"', headers: { "Content-Type" => "application/json" })
+
+        expect { client.get("/v1/test") }.to raise_error(error_class) do |error|
+          expect(error.to_s).to include('"Unauthorized"')
+        end
+      end
+    end
   end
 
   describe "request logging (secret redaction)" do

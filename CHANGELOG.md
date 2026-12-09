@@ -70,8 +70,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - `rubocop-rails` and `rubocop-rails-omakase` development dependencies, unused after the style change
+- **`Openfactura.parse_error_body` is no longer public. Breaking.** It was an internal helper that
+  leaked into the root namespace. Error bodies are now read by a single internal parser shared by
+  `Client`, `ApiError`, `DocumentError` and `Documents#emit`, which each carried their own copy of
+  that logic. Error messages keep their shape. **Migration**: read the body from
+  `ApiError#response_body` and parse it yourself (#18)
 
 ### Fixed
+- An error body that is valid JSON but not an object, such as `"Unauthorized"` or `[1,2]`, made the
+  client raise `TypeError` instead of the typed error for the status (`AuthenticationError`,
+  `ApiError`…). It now raises the typed error with the raw body as its message. Likewise, an OF-xx
+  `details` entry that is not a `{ field, issue }` object no longer makes `ApiError#to_s` or
+  `DocumentError.new` raise `TypeError`: it is shown as is, and `DocumentError#details` keeps it as
+  `{ issue: "…" }` (#18)
 - `find_by_token` now escapes the token before putting it in the request path. A token holding
   `/`, `?` or `#` could point the request at a different endpoint; real tokens (hex strings) are
   unaffected

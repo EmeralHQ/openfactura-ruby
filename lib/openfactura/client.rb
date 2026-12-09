@@ -178,30 +178,11 @@ module Openfactura
     end
 
     def extract_error_message(body)
-      error_data = Openfactura.parse_error_body(body)
+      payload = ErrorPayload.parse(body)
+      return payload.summary if payload
 
-      unless error_data
-        # Body was unparseable JSON — return raw string truncated
-        return body.is_a?(String) && !body.empty? ? body[0..200] : nil
-      end
-
-      error_obj = error_data[:error] || error_data["error"]
-      if error_obj.is_a?(Hash)
-        error_message = error_obj[:message] || error_obj["message"]
-        error_code = error_obj[:code] || error_obj["code"]
-        return error_code ? "[#{error_code}] #{error_message}" : error_message if error_message
-      end
-
-      error_message = error_data[:message] || error_data["message"] ||
-                      error_data[:error] || error_data["error"] ||
-                      error_data[:detail] || error_data["detail"]
-
-      if error_message.is_a?(Hash)
-        error_message = error_message[:message] || error_message["message"] ||
-                        error_message[:error] || error_message["error"]
-      end
-
-      error_message.to_s if error_message
+      # Not a JSON object: return the raw body, truncated
+      body[0..200] if body.is_a?(String) && !body.empty?
     end
 
     def parse_response(response)

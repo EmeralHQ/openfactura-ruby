@@ -22,7 +22,7 @@ Consumidor típico: una app Rails que emite facturas (tipo 33) y consulta su est
 lib/openfactura.rb              # Entrypoint: Zeitwerk loader + módulo con accessors singleton
 ├── config.rb                   # Config de clase (api_key, environment, timeout, logger, api_base_url)
 ├── client.rb                   # Cliente HTTP (HTTParty): get/post/put/delete + manejo de errores HTTP
-├── error.rb                    # Jerarquía de errores + Openfactura.parse_error_body
+├── error.rb                    # Jerarquía de errores + ErrorPayload (parser interno de bodies de error)
 ├── sandbox_companies.rb        # Datos de las 2 empresas sandbox públicas (haulmer, hosty)
 ├── railtie.rb                  # Integración Rails
 ├── dsl.rb                      # Namespace DSL
@@ -144,10 +144,10 @@ Openfactura::Error < StandardError
     ├── NotFoundError (404)
     ├── RateLimitError (429; la API limita 3 req/s y 100 req/min)
     └── ServerError (5xx)
-Openfactura::DocumentError < StandardError   # errores de emisión OF-xx; ERROR_CODES, #details, #details_for_field
+Openfactura::DocumentError < Openfactura::Error   # errores de emisión OF-xx; ERROR_CODES, #details, #details_for_field
 ```
 
-`Documents#emit` convierte `ApiError` con body formato `{ "error": { code, message, details } }` en `DocumentError`. El mapeo OF-01..OF-23 vive en [document_error.rb](lib/openfactura/resources/document_error.rb) y debe mantenerse sincronizado con la referencia `openfactura-api/references/operacion-y-errores.md`.
+`Documents#emit` convierte `ApiError` con body formato `{ "error": { code, message, details, token } }` en `DocumentError`. Todo body de error se lee con `ErrorPayload` (en `error.rb`, `private_constant`): es el único lugar que conoce los dos formatos (objeto OF-xx y body plano `{ message, details }`); no vuelvas a parsear bodies a mano en `Client`, `ApiError` o los DSL. El mapeo OF-01..OF-23 vive en [document_error.rb](lib/openfactura/resources/document_error.rb) y debe mantenerse sincronizado con la referencia `openfactura-api/references/operacion-y-errores.md`.
 
 ### Glosario y bilingüismo
 
