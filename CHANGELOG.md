@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spec/factories/`, so specs build test data with `build(:dte)` instead of repeating literals
 - `.agents/setup` for Amp orbs: installs Ruby and the Gemfile's gems so a fresh orb can run
   `rspec`, `rubocop` and `rake build` straight away. Development-only change
+- `DocumentError#token`: on `OF-06` (an `Idempotency-Key` reused within 24 hours) the API returns
+  the token of the DTE it already emitted, and the gem used to drop it. A retry after a lost
+  response can now recover that document with `find_by_token` instead of leaving it without a
+  record or emitting a second one after the key expires. `#to_h` includes `:token` when present;
+  it is `nil` on every other error (#42)
 
 ### Changed
 - **`Openfactura::Client` is now per-instance and self-contained. Breaking.** It takes its options as
@@ -67,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rubocop-rails` and `rubocop-rails-omakase` development dependencies, unused after the style change
 
 ### Fixed
+- `find_by_token` now escapes the token before putting it in the request path. A token holding
+  `/`, `?` or `#` could point the request at a different endpoint; real tokens (hex strings) are
+  unaffected
 - `base64` is now declared as a runtime dependency. `lib/` requires it for the `decode_pdf`,
   `decode_xml`, `decode_stamp`, `decode_logo` and `decode_cedible` helpers, but it stopped being a
   Ruby default gem in 3.4 (it is now *bundled*), so on Ruby 3.4+ outside Bundler those calls could

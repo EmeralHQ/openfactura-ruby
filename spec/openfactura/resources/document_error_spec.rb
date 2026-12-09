@@ -23,6 +23,24 @@ RSpec.describe Openfactura::DocumentError do
       expect(error.details.length).to eq(1)
     end
 
+    it "exposes the token of the already-emitted DTE on OF-06, with symbol or string keys" do
+      token = "c1c13d37566dbdab5a984ab5ebf5e461fba577a3084e44a52151d25a7ded63a8"
+
+      symbol_keys = described_class.new(error: { code: "OF-06", message: "Este DTE ya fue emitido", token: token })
+      string_keys = described_class.new("error" => { "code" => "OF-06", "message" => "Este DTE ya fue emitido", "token" => token })
+
+      expect(symbol_keys.token).to eq(token)
+      expect(string_keys.token).to eq(token)
+      expect(symbol_keys.to_h[:token]).to eq(token)
+    end
+
+    it "has no token when the API does not send one" do
+      error = described_class.new(error: { code: "OF-02", message: "Faltan campos obligatorios en el dte" })
+
+      expect(error.token).to be_nil
+      expect(error.to_h).not_to have_key(:token)
+    end
+
     it "can be initialized directly with error hash" do
       error_data = {
         message: "Tipo Dte no soportado",

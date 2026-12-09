@@ -541,5 +541,18 @@ RSpec.describe Openfactura::DSL::Documents do
         documents.find_by_token(token: nil, value: "json")
       end.to raise_error(ArgumentError, "token is required")
     end
+
+    # Real Client + WebMock: asserts the path that actually travels, so a token can't escape its
+    # path segment and the escaping isn't undone or doubled by HTTParty.
+    it "escapes the token so it stays inside its path segment" do
+      real_client = Openfactura::Client.new(api_key: "test-api-key", environment: :sandbox)
+      request = stub_request(:get, "#{real_client.base_url}/v2/dte/document/abc%2Fstatus%3Fx%3D1%23y/json")
+        .to_return(status: 200, body: { folio: 1 }.to_json, headers: { "Content-Type" => "application/json" })
+
+      response = described_class.new(real_client).find_by_token(token: "abc/status?x=1#y", value: "json")
+
+      expect(request).to have_been_requested
+      expect(response.token).to eq("abc/status?x=1#y")
+    end
   end
 end
