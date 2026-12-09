@@ -26,7 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the token of the DTE it already emitted, and the gem used to drop it. A retry after a lost
   response can now recover that document with `find_by_token` instead of leaving it without a
   record or emitting a second one after the key expires. `#to_h` includes `:token` when present;
-  it is `nil` on every other error (#42)
+  it is `nil` on every other error (#42). The token is read from `error.token`, where the docs put
+  it, and from a `details` entry `{ "field": "token", "issue": "<token>" }`, which is where the
+  sandbox actually sends it (verified on 2026-12-09)
 - **Retries on `429` and `5xx`, on by default. Breaking (changes a default).** The client used to fail
   on the first `429`, although the API limits callers to 3 requests per second and 100 per minute.
   It now retries a `429` or `5xx` up to `max_retries` times (new `Client.new` keyword and

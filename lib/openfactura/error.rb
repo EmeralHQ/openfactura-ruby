@@ -36,8 +36,12 @@ module Openfactura
       read(@error_object, :code) if @error_object
     end
 
+    # The token of the DTE already emitted, on OF-06. The docs put it in `error.token`, but the sandbox
+    # sends it as a detail: `"details": [{ "field": "token", "issue": "<token>" }]`. Both are read.
     def token
-      read(@error_object, :token) if @error_object
+      return unless @error_object
+
+      read(@error_object, :token) || details.find { |d| d.is_a?(Hash) && read(d, :field) == "token" }&.then { |d| read(d, :issue) }
     end
 
     # The `message` inside the error object; nil for a flat body.
