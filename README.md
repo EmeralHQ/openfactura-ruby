@@ -302,6 +302,22 @@ Sending a field that does not apply to the type is rejected by the API with an `
 error. The gem does not currently validate this per type — see the SII document format for
 the full conditionality matrix.
 
+#### Amounts must be numeric
+
+Every amount in `DteItem` (`quantity`, `price`, `amount`) and `Totals` (`total_amount`,
+`net_amount`, `tax_amount`, `exempt_amount`, `period_amount`, `amount_to_pay`) must be a number
+(`Integer`, `Float`, `BigDecimal`…) or a numeric String such as `"119000"`, `"48297.9"` or
+`"-500"`. Anything else raises `Openfactura::ValidationError` when the document is built, naming
+the field and the value:
+
+```ruby
+Openfactura::DSL::DteItem.new(line_number: 1, name: "x", quantity: 1, price: 100, amount: "abc").to_api_hash
+# => Openfactura::ValidationError: DteItem validation failed: amount (MontoItem) is not numeric: "abc"
+```
+
+Without this check a value like `"abc"` became `0` and the DTE went out for $0. The SII accepts
+wrong amounts, so the only fix after emitting is a credit note. `0` is still a valid amount.
+
 #### Issuer
 
 ```ruby

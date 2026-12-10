@@ -7,8 +7,11 @@ module Openfactura
     # DTE Item (Detalle) object with standard Ruby attributes
     # Maps to API format when converted to hash
     class DteItem
+      include AmountValidation
+
       # Required fields for DteItem
       REQUIRED_FIELDS = %i[line_number name quantity price amount].freeze
+      AMOUNT_FIELDS = { quantity: "QtyItem", price: "PrcItem", amount: "MontoItem" }.freeze
 
       attr_accessor :line_number, :name, :quantity, :price, :amount, :description, :exempt
 
@@ -29,6 +32,7 @@ module Openfactura
       # @raise [ValidationError] if required fields are missing
       def to_api_hash
         validate_required_fields!
+        validate_amounts!(AMOUNT_FIELDS, :dte_item)
 
         item = {
           NroLinDet: @line_number.to_i,
