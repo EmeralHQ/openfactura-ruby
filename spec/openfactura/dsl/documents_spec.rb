@@ -554,5 +554,31 @@ RSpec.describe Openfactura::DSL::Documents do
       expect(request).to have_been_requested
       expect(response.token).to eq("abc/status?x=1#y")
     end
+
+    # Regresión de #47, con el Client real: los bodies tienen la forma que devolvió el sandbox.
+    context "with the response shapes the API actually returns" do
+      let(:real_client) { Openfactura::Client.new(api_key: "test-api-key", environment: :sandbox) }
+      let(:token) { "dummy-token" }
+
+      def stub_query(value, body)
+        stub_request(:get, "#{real_client.base_url}/v2/dte/document/#{token}/#{value}")
+          .to_return(status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" })
+      end
+
+      it "returns the folio of a json query" do
+        stub_query("json", { json: { Encabezado: { IdDoc: { TipoDTE: "33", Folio: "4321" } } }, token: token })
+
+        response = described_class.new(real_client).find_by_token(token: token, value: "json")
+
+        expect(response.folio).to eq(4321)
+        expect(response.document.type).to eq(33)
+      end
+
+      it "returns the plain status of a status query" do
+        stub_query("status", { estado: "Aceptado", token: token })
+
+        expect(described_class.new(real_client).find_by_token(token: token, value: "status").status).to eq("Aceptado")
+      end
+    end
   end
 end
