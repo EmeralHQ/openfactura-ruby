@@ -23,8 +23,13 @@ module Openfactura
         @document = map_response_to_document(response_data)
         @folio = @document.folio if @document
       when "status"
-        # Status returns a string: "Aceptado", "Pendiente", "Rechazado", "Aceptado con Reparo"
-        @status = response_data.is_a?(String) ? response_data : response_data.to_s
+        # The API answers { "estado": "Aceptado", "token": "..." }; a bare String is accepted too.
+        # Values: "Aceptado", "Pendiente", "Rechazado", "Aceptado con Reparo"
+        @status = if response_data.is_a?(Hash)
+          response_data[:estado] || response_data["estado"] || response_data[:status] || response_data["status"]
+        else
+          response_data&.to_s
+        end
         @document = Openfactura::Document.new(status: @status, dte_id: token)
       when "pdf", "xml", "cedible"
         # These return base64 encoded content in a hash with the key matching the value
@@ -131,6 +136,8 @@ module Openfactura
     def map_response_to_document(response_data)
       # Handle both symbol and string keys
       data = response_data.is_a?(Hash) ? response_data : {}
+      dte = data[:json] || data["json"]
+      return map_dte_to_document(dte) if dte.is_a?(Hash)
 
       # Map common fields from API response to Document attributes
       attributes = {
@@ -148,6 +155,39 @@ module Openfactura
       }
 
       Openfactura::Document.new(attributes)
+    end
+
+    # The API answers the json query with the DTE itself under "json", in SII keys and with every
+    # value as a String: { "json": { "Encabezado": { "IdDoc": { "Folio": "211141", ... } } }, "token": ... }.
+    # Numbers become Integers, so #folio has the same type as on a pdf/xml query.
+    def map_dte_to_document(dte)
+      header = dig_any(dte, :Encabezado) || {}
+      id_doc = dig_any(header, :IdDoc) || {}
+      totals = dig_any(header, :Totales) || {}
+
+      Openfactura::Document.new(
+        dte_id: @token,
+        type: integer_or_raw(dig_any(id_doc, :TipoDTE)),
+        folio: integer_or_raw(dig_any(id_doc, :Folio)),
+        issuer_rut: dig_any(header, :Emisor, :RUTEmisor),
+        receiver_rut: dig_any(header, :Receptor, :RUTRecep),
+        amount: integer_or_raw(dig_any(totals, :MntTotal)),
+        tax_amount: integer_or_raw(dig_any(totals, :IVA)),
+        created_at: dig_any(id_doc, :FchEmis),
+      )
+    end
+
+    # Hash#dig that accepts Symbol or String keys at each level.
+    def dig_any(hash, *keys)
+      keys.reduce(hash) do |level, key|
+        break nil unless level.is_a?(Hash)
+
+        level[key] || level[key.to_s]
+      end
+    end
+
+    def integer_or_raw(value)
+      Integer(value, 10, exception: false) || value
     end
   end
 end

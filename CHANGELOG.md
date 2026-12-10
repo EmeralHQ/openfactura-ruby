@@ -90,6 +90,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ApiError#response_body` and parse it yourself (#18)
 
 ### Fixed
+- `find_by_token` now understands the responses the API actually returns (#47). With
+  `value: "json"` the API nests the DTE under `"json"`, in SII keys and with every value as a
+  String; the gem looked for flat keys, so `#folio` and most of `#document` were `nil`. It now maps
+  `Encabezado` to `Document` (`folio`, `type`, `issuer_rut`, `receiver_rut`, `amount`, `tax_amount`,
+  `created_at`) and turns the numbers into Integers, so `#folio` has the same type as on a `pdf`
+  query. With `value: "status"` the API answers `{ "estado": "Aceptado", ... }` and `#status` was
+  that Hash converted to a String; it is now `"Aceptado"`. This also makes the `OF-06` recovery
+  example in the README work against the real API
 - An error body that is valid JSON but not an object, such as `"Unauthorized"` or `[1,2]`, made the
   client raise `TypeError` instead of the typed error for the status (`AuthenticationError`,
   `ApiError`…). It now raises the typed error with the raw body as its message. Likewise, an OF-xx

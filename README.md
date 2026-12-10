@@ -356,10 +356,14 @@ The `find_by_token` method returns a `DocumentQueryResponse` object that adapts 
 ```ruby
 # Query document JSON data (default)
 response = Openfactura.documents.find_by_token(token: "token-del-documento", value: "json")
-# Access document data
-puts response.document.status
-puts response.document.folio
-puts response.document.type
+# Access document data, read from the DTE header (Encabezado) the API returns
+puts response.folio                 # 4321 (Integer)
+puts response.document.type         # 33
+puts response.document.issuer_rut   # RUTEmisor
+puts response.document.receiver_rut # RUTRecep
+puts response.document.amount       # MntTotal
+puts response.document.tax_amount   # IVA
+puts response.document.created_at   # FchEmis, "YYYY-MM-DD"
 # Or use the content helper
 document = response.content  # Returns Document object
 

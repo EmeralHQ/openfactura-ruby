@@ -31,9 +31,43 @@ RSpec.describe Openfactura::DocumentQueryResponse do
         expect(response.document.folio).to eq(12345)
         expect(response.document.status).to eq("sent")
       end
+
+      # Regresión de #47: la API anida el DTE en "json", con claves SII y todos los valores como String.
+      it "maps the DTE the API nests under json, with numbers as Integers" do
+        response_data = {
+          "json" => {
+            "Encabezado" => {
+              "IdDoc" => { "TipoDTE" => "33", "Folio" => "4321", "FchEmis" => "2026-01-15" },
+              "Emisor" => { "RUTEmisor" => "11111111-1" },
+              "Receptor" => { "RUTRecep" => "22222222-2" },
+              "Totales" => { "MntNeto" => "1000", "IVA" => "190", "MntTotal" => "1190" },
+            },
+            "Detalle" => [{ "NroLinDet" => "1", "NmbItem" => "Item" }],
+          },
+          "token" => token,
+          "FchRecepSII" => "",
+          "FchRecepOF" => "2026-01-15 10:00:00.0000",
+        }
+
+        response = described_class.new(token: token, query_type: "json", response_data: response_data)
+
+        expect(response.folio).to eq(4321)
+        expect(response.document.to_h).to eq(
+          dte_id: token, type: 33, folio: 4321, issuer_rut: "11111111-1", receiver_rut: "22222222-2",
+          amount: 1190, tax_amount: 190, created_at: "2026-01-15",
+        )
+      end
     end
 
     context "with status query type" do
+      # Regresión de #47: la API responde un objeto, no un String.
+      it "reads estado from the object the API returns" do
+        response = described_class.new(token: token, query_type: "status", response_data: { "estado" => "Aceptado", "token" => token })
+
+        expect(response.status).to eq("Aceptado")
+        expect(response.document.status).to eq("Aceptado")
+      end
+
       it "initializes with status string" do
         status_string = "Aceptado"
 
