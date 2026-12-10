@@ -199,4 +199,18 @@ RSpec.describe Openfactura::DSL::Issuer do
       expect(issuer.to_h).to eq(issuer.to_api_hash)
     end
   end
+
+  # #16: las reglas completas se prueban en receiver_spec; acá, que el emisor también valida.
+  describe "rut validation" do
+    it "raises ValidationError naming RUTEmisor when the check digit is wrong" do
+      expect { build(:issuer, rut: "76795561-9").to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.message).to include("rut (RUTEmisor) has an invalid check digit (expected 8, got 9)")
+        expect(error.errors).to eq(issuer: [:rut])
+      end
+    end
+
+    it "accepts a valid RUT" do
+      expect(build(:issuer, rut: "76795561-8").to_api_hash[:RUTEmisor]).to eq("76795561-8")
+    end
+  end
 end

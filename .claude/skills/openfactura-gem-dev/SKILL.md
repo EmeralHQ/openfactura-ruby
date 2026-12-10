@@ -95,6 +95,8 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`):
 6. Los montos se validan antes de convertirlos (`include AmountValidation` + `AMOUNT_FIELDS` +
    `validate_amounts!`): un `to_i`/`to_f` sobre un valor no numérico emite un DTE por $0 sin aviso (#15).
    Un campo de monto nuevo va en `AMOUNT_FIELDS`.
+7. Los RUT se validan con `include RutValidation` + `validate_rut!(api_key, scope)` (formato sin puntos,
+   rango 100.000..99.000.000 y DV módulo 11; #16). Una clase nueva con RUT hace lo mismo.
 
 ### Mapeo de campos DSL → API (estado actual)
 

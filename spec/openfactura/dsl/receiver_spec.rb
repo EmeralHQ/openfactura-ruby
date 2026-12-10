@@ -162,4 +162,42 @@ RSpec.describe Openfactura::DSL::Receiver do
       expect(receiver.to_h).to eq(receiver.to_api_hash)
     end
   end
+
+  # #16: un RUT inválido viajaba al SII y fallaba allá con un error opaco. Los DV esperados se
+  # calcularon por módulo 11 fuera de la implementación.
+  describe "rut validation" do
+    def receiver_with(rut)
+      build(:receiver, rut: rut)
+    end
+
+    it "raises ValidationError with the expected check digit when it is wrong" do
+      expect { receiver_with("11111111-2").to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.message).to include("rut (RUTRecep) has an invalid check digit (expected 1, got 2)")
+        expect(error.errors).to eq(receiver: [:rut])
+      end
+    end
+
+    it "accepts valid RUTs, including the export RUT 55555555-5 and both cases of K" do
+      ["76430498-5", "55555555-5", "10000004-0", "10000013-K", "10000013-k"].each do |rut|
+        expect(receiver_with(rut).to_api_hash[:RUTRecep]).to eq(rut)
+      end
+    end
+
+    it "enforces the 100.000 to 99.000.000 body range at both edges" do
+      expect(receiver_with("100000-4").to_api_hash[:RUTRecep]).to eq("100000-4")
+      expect(receiver_with("99000000-K").to_api_hash[:RUTRecep]).to eq("99000000-K")
+
+      ["99999-7", "99000001-8", "1-9"].each do |rut|
+        expect { receiver_with(rut).to_api_hash }
+          .to raise_error(Openfactura::ValidationError, /out of range/), "expected #{rut} to be out of range"
+      end
+    end
+
+    it "rejects a RUT without the body-hyphen-check-digit format" do
+      ["76.430.498-5", "764304985", "76430498-X", "76430498 -5", "-5"].each do |rut|
+        expect { receiver_with(rut).to_api_hash }
+          .to raise_error(Openfactura::ValidationError, /without dots/), "expected #{rut.inspect} to be rejected"
+      end
+    end
+  end
 end

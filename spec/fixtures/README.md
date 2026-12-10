@@ -47,7 +47,7 @@ RSpec.describe "Invoice creation", :sandbox do
 
     invoice = Openfactura.invoices.create(
       issuer: Openfactura::SandboxCompanies[:haulmer][:issuer],
-      receiver: { rut: "12345678-9" },
+      receiver: { rut: "12345678-5" },
       items: [...]
     )
   end
@@ -58,7 +58,7 @@ RSpec.describe "Invoice creation", :sandbox do
 
     invoice = Openfactura.invoices.create(
       issuer: Openfactura::SandboxCompanies[:hosty][:issuer],
-      receiver: { rut: "12345678-9" },
+      receiver: { rut: "12345678-5" },
       items: [...]
     )
   end

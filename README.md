@@ -260,6 +260,20 @@ receiver = Openfactura::DSL::Receiver.new(
 
 **Note:** The `business_name` field is automatically truncated to 100 characters and `business_activity` is automatically truncated to 40 characters when converting to API format. The gem handles this truncation automatically, so you can provide longer values if needed.
 
+**RUT validation.** The `rut` of a `Receiver` and of an `Issuer` is checked when the document is
+built, following the SII format: the body, a hyphen and the check digit, without dots
+(`76430498-5`); a body between 100.000 and 99.000.000; and a check digit (`0`-`9` or `K`, either
+case) that matches the body by modulo 11. Any other value raises `Openfactura::ValidationError`
+before the request is sent:
+
+```ruby
+Openfactura::DSL::Receiver.new(rut: "11111111-2", ...).to_api_hash
+# => Openfactura::ValidationError: Receiver validation failed: rut (RUTRecep) has an invalid check digit (expected 1, got 2)
+```
+
+`55555555-5`, the RUT the SII uses for foreign receivers without one (exports, Factura Turista),
+is valid.
+
 #### DteItem
 
 ```ruby
@@ -742,7 +756,7 @@ This glossary maps Open Factura API terms (in Spanish) to the English class and 
 | **Receptor** | `Receiver` | The company/person receiving the document |
 | **Folio** | `folio` | Sequential number assigned to a document |
 | **Timbre** | `stamp` | Digital stamp/seal on electronic documents |
-| **RUT** | `rut` | Tax ID number (Rol Único Tributario) |
+| **RUT** | `rut` | Tax ID number (Rol Único Tributario), as `body-check digit` without dots, e.g. `76795561-8`. Validated by the gem (see Receiver) |
 | **SII** | `SII` | Chilean Tax Service (Servicio de Impuestos Internos) |
 | **Organización** | `Organization` | Company/organization data |
 
