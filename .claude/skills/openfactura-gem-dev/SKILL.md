@@ -92,6 +92,9 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`):
 3. `to_api_hash` traduce a claves API (español/CamelCase del SII), aplica truncados y tipos; `to_h` es alias.
 4. Los contenedores (`Dte`) auto-convierten hashes a objetos (`receiver.is_a?(Receiver) ? receiver : Receiver.new(receiver)`).
 5. Campos opcionales se agregan condicionalmente y se hace `.compact` cuando aplica.
+6. Los montos se validan antes de convertirlos (`include AmountValidation` + `AMOUNT_FIELDS` +
+   `validate_amounts!`): un `to_i`/`to_f` sobre un valor no numérico emite un DTE por $0 sin aviso (#15).
+   Un campo de monto nuevo va en `AMOUNT_FIELDS`.
 
 ### Mapeo de campos DSL → API (estado actual)
 

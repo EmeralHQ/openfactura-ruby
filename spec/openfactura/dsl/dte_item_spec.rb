@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "openfactura"
+require "bigdecimal"
 
 RSpec.describe Openfactura::DSL::DteItem do
   describe "#initialize" do
@@ -183,6 +184,44 @@ RSpec.describe Openfactura::DSL::DteItem do
       expect do
         item.to_api_hash
       end.not_to raise_error
+    end
+  end
+
+  # #15: to_i/to_f convertían un monto no numérico en 0 y se emitía un DTE por $0 sin aviso.
+  describe "amount validation" do
+    let(:valid) { { line_number: 1, name: "Producto", quantity: 1, price: 1000, amount: 1000 } }
+
+    { quantity: "QtyItem", price: "PrcItem", amount: "MontoItem" }.each do |field, api_key|
+      it "raises ValidationError naming #{field} and the value when it is not numeric" do
+        item = described_class.new(valid.merge(field => "abc"))
+
+        expect { item.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+          expect(error.message).to include(%(#{field} (#{api_key}) is not numeric: "abc"))
+          expect(error.errors).to eq(dte_item: [field])
+        end
+      end
+    end
+
+    it "rejects strings that to_i or to_f would silently truncate or misread" do
+      ["12abc", "1e3", "1.000,50", "", " ", Float::NAN, Float::INFINITY, Complex(1, 1)].each do |value|
+        expect { described_class.new(valid.merge(amount: value)).to_api_hash }
+          .to raise_error(Openfactura::ValidationError), "expected #{value.inspect} to be rejected"
+      end
+    end
+
+    it "accepts numeric strings, decimals, BigDecimal and zero" do
+      item = described_class.new(valid.merge(quantity: "1.5", price: BigDecimal("48297.9"), amount: "0"))
+
+      expect(item.to_api_hash).to include(QtyItem: 1.5, PrcItem: 48297.9, MontoItem: 0)
+    end
+
+    it "lists every invalid field at once" do
+      item = described_class.new(valid.merge(price: "x", amount: "y"))
+
+      expect { item.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.errors).to eq(dte_item: [:price, :amount])
+        expect(error.message).to include("price (PrcItem)", "amount (MontoItem)")
+      end
     end
   end
 

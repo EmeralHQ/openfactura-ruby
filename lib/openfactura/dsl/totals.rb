@@ -7,8 +7,18 @@ module Openfactura
     # Totals object with standard Ruby attributes
     # Maps to API format when converted to hash
     class Totals
+      include AmountValidation
+
       # Required fields for Totals
       REQUIRED_FIELDS = %i[total_amount].freeze
+      AMOUNT_FIELDS = {
+        total_amount: "MntTotal",
+        net_amount: "MntNeto",
+        tax_amount: "IVA",
+        exempt_amount: "MntExe",
+        period_amount: "MontoPeriodo",
+        amount_to_pay: "VlrPagar",
+      }.freeze
 
       attr_accessor :total_amount, :net_amount, :tax_amount, :exempt_amount, :tax_rate, :period_amount, :amount_to_pay
 
@@ -29,6 +39,7 @@ module Openfactura
       # @raise [ValidationError] if required fields are missing
       def to_api_hash
         validate_required_fields!
+        validate_amounts!(AMOUNT_FIELDS, :totals)
 
         totals = {
           MntTotal: @total_amount.to_i

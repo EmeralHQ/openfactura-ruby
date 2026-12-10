@@ -90,6 +90,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ApiError#response_body` and parse it yourself (#18)
 
 ### Fixed
+- **Amounts that are not numbers now raise `ValidationError`. Breaking.** `DteItem` (`quantity`,
+  `price`, `amount`) and `Totals` (`total_amount`, `net_amount`, `tax_amount`, `exempt_amount`,
+  `period_amount`, `amount_to_pay`) converted their values with `to_i`/`to_f`, so `"abc"` became
+  `0` and `"12abc"` became `12`, and the DTE went out with that amount without a word. The SII
+  accepts wrong amounts, so the only fix was a credit note. `to_api_hash` now raises
+  `Openfactura::ValidationError` naming every invalid field and its value
+  (`amount (MontoItem) is not numeric: "abc"`), with `errors: { dte_item: [:amount] }`.
+  Numbers (`Integer`, `Float`, `BigDecimal`…) and numeric Strings (`"119000"`, `"48297.9"`,
+  `"-500"`) are still accepted, and so is `0`. **Migration**: input that used to pass silently,
+  such as `""` for an optional amount or a value with thousands separators, must now be a number
+  or `nil` (#15)
 - `find_by_token` now understands the responses the API actually returns (#47). With
   `value: "json"` the API nests the DTE under `"json"`, in SII keys and with every value as a
   String; the gem looked for flat keys, so `#folio` and most of `#document` were `nil`. It now maps
