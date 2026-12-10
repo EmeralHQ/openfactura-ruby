@@ -23,7 +23,6 @@ lib/openfactura.rb              # Entrypoint: Zeitwerk loader + módulo con acce
 ├── config.rb                   # Config de clase (api_key, environment, timeout, logger, api_base_url)
 ├── client.rb                   # Cliente HTTP (HTTParty): get/post/put/delete + manejo de errores HTTP
 ├── error.rb                    # Jerarquía de errores + ErrorPayload (parser interno de bodies de error)
-├── sandbox_companies.rb        # Datos de las 2 empresas sandbox públicas (haulmer, hosty)
 ├── railtie.rb                  # Integración Rails
 ├── dsl.rb                      # Namespace DSL
 ├── dsl/
@@ -161,7 +160,7 @@ El código, nombres de métodos y docs del gem van en **inglés**; las claves de
 ## Testing
 
 - Correr: `bundle exec rspec` (unit) — WebMock bloquea red salvo tests con tag `:integration`.
-- Integración real contra sandbox: specs tagged `:integration` (`spec/integration/`), usan `Openfactura::SandboxCompanies.configure_with(:haulmer, environment: :sandbox)` y hacen skip si la API no responde. Las API keys sandbox son públicas (están en el README y en `sandbox_companies.rb`).
+- Integración real contra sandbox: specs tagged `:integration` (`spec/integration/`), usan `Openfactura::SandboxCompanies.configure_with(:haulmer, environment: :sandbox)` y hacen skip si la API no responde. `SandboxCompanies` vive en `spec/fixtures/sandbox_companies.rb` (no se publica con el gem, #19) y lee las keys de `spec/fixtures/sandbox_companies.yml`. Son las keys demo públicas de Haulmer; no agregues credenciales bajo `lib/`.
 - Cada clase nueva lleva spec unitario espejo en `spec/openfactura/...` (mismo path). FactoryBot está configurado; fixtures en `spec/fixtures/`.
 - Para stubs HTTP usar WebMock contra `https://dev-api.haulmer.com`.
 - Cobertura: SimpleCov, piso 97% de líneas (gate solo en CI). Código nuevo llega con sus tests; no bajar el piso.

@@ -82,6 +82,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_group`. Development-only change: no runtime or public API impact
 
 ### Removed
+- **`Openfactura::SandboxCompanies` is no longer part of the gem. Breaking.** It embedded the
+  sandbox API keys in `lib/` and shipped them to every consumer. They are Open Factura's public
+  demo keys, so nothing leaked, but production code is no place for credentials or test
+  scaffolding. The module now lives in `spec/fixtures/sandbox_companies.rb`, reading its data from
+  `spec/fixtures/sandbox_companies.yml`, for the integration specs only. **Migration**: configure
+  the sandbox with `Openfactura.configure { |c| c.api_key = ...; c.environment = :sandbox }`, taking
+  the demo key from the README or Open Factura's docs (#19)
 - `rubocop-rails` and `rubocop-rails-omakase` development dependencies, unused after the style change
 - **`Openfactura.parse_error_body` is no longer public. Breaking.** It was an internal helper that
   leaked into the root namespace. Error bodies are now read by a single internal parser shared by

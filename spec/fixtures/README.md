@@ -20,9 +20,10 @@ This directory contains configuration data for sandbox companies provided by Ope
 
 ### In Ruby code:
 
-```ruby
-require 'openfactura'
+`spec/support/sandbox_companies.rb` loads the module for every spec, so it needs no `require`.
+It is test scaffolding and is not part of the published gem.
 
+```ruby
 # Configure with a specific company
 company = Openfactura::SandboxCompanies.configure_with(:haulmer)
 # or
@@ -67,5 +68,5 @@ end
 
 ## Files
 
-- `sandbox_companies.rb` - Ruby module with company data and helper methods
-- `sandbox_companies.yml` - YAML version of company data (for reference)
+- `sandbox_companies.yml` - company data, API keys included (the single source)
+- `sandbox_companies.rb` - `Openfactura::SandboxCompanies`, which reads the YAML and adds `[]`, `configure_with` and `all`
