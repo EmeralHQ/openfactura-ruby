@@ -211,4 +211,36 @@ RSpec.describe Openfactura::DSL::Totals do
       expect(totals.to_h).to eq(totals.to_api_hash)
     end
   end
+
+  # #15: to_i convertía un monto no numérico en 0 y se emitía un DTE por $0 sin aviso.
+  describe "amount validation" do
+    {
+      total_amount: "MntTotal",
+      net_amount: "MntNeto",
+      tax_amount: "IVA",
+      exempt_amount: "MntExe",
+      period_amount: "MontoPeriodo",
+      amount_to_pay: "VlrPagar",
+    }.each do |field, api_key|
+      it "raises ValidationError naming #{field} and the value when it is not numeric" do
+        totals = described_class.new({ total_amount: 1190 }.merge(field => "abc"))
+
+        expect { totals.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+          expect(error.message).to include(%(#{field} (#{api_key}) is not numeric: "abc"))
+          expect(error.errors).to eq(totals: [field])
+        end
+      end
+    end
+
+    # Tipo 43 (Liquidación-Factura) admite montos negativos.
+    it "accepts numeric strings, negatives and zero" do
+      totals = described_class.new(total_amount: "-1190", net_amount: "-1000", tax_amount: "-190", exempt_amount: 0)
+
+      expect(totals.to_api_hash).to eq(MntTotal: -1190, MntNeto: -1000, IVA: -190, MntExe: 0)
+    end
+
+    it "does not validate tax_rate, which is sent as text" do
+      expect(described_class.new(total_amount: 1190, tax_rate: "19").to_api_hash).to include(TasaIVA: "19")
+    end
+  end
 end
