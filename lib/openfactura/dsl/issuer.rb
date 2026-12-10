@@ -7,6 +7,8 @@ module Openfactura
     # Issuer (Emisor) object with standard Ruby attributes
     # Maps to API format when converted to hash
     class Issuer
+      include RutValidation
+
       # Required fields for Issuer
       REQUIRED_FIELDS = %i[rut business_name business_activity economic_activity_code address commune].freeze
 
@@ -30,6 +32,7 @@ module Openfactura
       # @raise [ValidationError] if required fields are missing
       def to_api_hash
         validate_required_fields!
+        validate_rut!("RUTEmisor", :issuer)
 
         issuer = {
           RUTEmisor: @rut,

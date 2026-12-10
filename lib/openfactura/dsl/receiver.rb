@@ -7,6 +7,8 @@ module Openfactura
     # Receiver (Receptor) object with standard Ruby attributes
     # Maps to API format when converted to hash
     class Receiver
+      include RutValidation
+
       # Required fields for Receiver
       REQUIRED_FIELDS = %i[rut business_name business_activity contact address commune].freeze
 
@@ -28,6 +30,7 @@ module Openfactura
       # @raise [ValidationError] if required fields are missing
       def to_api_hash
         validate_required_fields!
+        validate_rut!("RUTRecep", :receiver)
 
         {
           RUTRecep: @rut,

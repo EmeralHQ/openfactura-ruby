@@ -90,6 +90,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ApiError#response_body` and parse it yourself (#18)
 
 ### Fixed
+- **RUTs are validated before sending. Breaking.** A malformed RUT, or one with the wrong check
+  digit, used to travel to the SII and fail there with an opaque error after the call was spent.
+  `Receiver#to_api_hash` and `Issuer#to_api_hash` now raise `Openfactura::ValidationError` unless
+  `rut` is the body, a hyphen and the check digit without dots (`76795561-8`), the body is between
+  100.000 and 99.000.000, and the check digit (`0`-`9` or `K`, either case) matches by modulo 11.
+  The message gives the expected check digit:
+  `rut (RUTRecep) has an invalid check digit (expected 1, got 2)`. `55555555-5`, the SII's RUT for
+  foreign receivers, is valid. **Migration**: format RUTs without dots before passing them, and
+  validate them where users enter them, since an invalid one now fails locally (#16)
 - `find_by_token` now understands the responses the API actually returns (#47). With
   `value: "json"` the API nests the DTE under `"json"`, in SII keys and with every value as a
   String; the gem looked for flat keys, so `#folio` and most of `#document` were `nil`. It now maps

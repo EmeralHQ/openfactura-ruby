@@ -92,6 +92,8 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`):
 3. `to_api_hash` traduce a claves API (español/CamelCase del SII), aplica truncados y tipos; `to_h` es alias.
 4. Los contenedores (`Dte`) auto-convierten hashes a objetos (`receiver.is_a?(Receiver) ? receiver : Receiver.new(receiver)`).
 5. Campos opcionales se agregan condicionalmente y se hace `.compact` cuando aplica.
+6. Los RUT se validan con `include RutValidation` + `validate_rut!(api_key, scope)` (formato sin puntos,
+   rango 100.000..99.000.000 y DV módulo 11; #16). Una clase nueva con RUT hace lo mismo.
 
 ### Mapeo de campos DSL → API (estado actual)
 
