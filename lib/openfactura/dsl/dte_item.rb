@@ -42,7 +42,7 @@ module Openfactura
           MontoItem: @amount.to_i
         }
         item[:DscItem] = @description.to_s[0, 1000] if @description
-        item[:IndExe] = @exempt ? 1 : nil if @exempt
+        item[:IndExe] = 1 if @exempt
         item.compact
       end
 

@@ -201,7 +201,7 @@ RSpec.describe Openfactura::DSL::Documents do
         end.to raise_error(Openfactura::DocumentError) do |error|
           expect(error.code).to eq("OF-01")
           expect(error.message).to eq("Faltan datos obligatorios")
-          expect(error.has_details?).to be true
+          expect(error.details?).to be true
           expect(error.error_fields).to include("Encabezado.Emisor.RUTEmisor")
         end
       end
@@ -447,7 +447,7 @@ RSpec.describe Openfactura::DSL::Documents do
       expect(response).to be_a(Openfactura::DocumentQueryResponse)
       expect(response.token).to eq(token)
       expect(response.query_type).to eq("json")
-      expect(response.has_document?).to be true
+      expect(response.document?).to be true
       expect(response.document).to be_a(Openfactura::Document)
       expect(response.document.id).to eq(1)
       expect(response.document.folio).to eq(12345)
@@ -465,7 +465,7 @@ RSpec.describe Openfactura::DSL::Documents do
       expect(response.token).to eq(token)
       expect(response.query_type).to eq("status")
       expect(response.status).to eq("Aceptado")
-      expect(response.has_document?).to be true
+      expect(response.document?).to be true
       expect(response.document.status).to eq("Aceptado")
     end
 

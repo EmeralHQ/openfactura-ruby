@@ -108,16 +108,6 @@ module Openfactura
       request(:post, path, options)
     end
 
-    # Perform PUT request
-    def put(path, options = {})
-      request(:put, path, options)
-    end
-
-    # Perform DELETE request
-    def delete(path, options = {})
-      request(:delete, path, options)
-    end
-
     # The default Object#inspect prints every ivar, the api_key and the apikey header included, and
     # it is what the Rails console, `pp` and debug logs show. DSL::Documents and DSL::Organizations
     # inspect their @client through this method, so they are covered too.

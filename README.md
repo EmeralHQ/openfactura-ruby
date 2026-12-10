@@ -423,7 +423,7 @@ puts response.folio  # Folio number if available
 # Common properties available on all responses
 puts response.token  # Document token
 puts response.query_type  # "json", "status", "pdf", "xml", or "cedible"
-puts response.has_document?  # true for "json" and "status" queries
+puts response.document?  # true for "json" and "status" queries
 puts response.to_h  # Convert to hash
 ```
 
@@ -440,7 +440,7 @@ puts response.to_h  # Convert to hash
 | `cedible` | String | Base64 Cedible content (for "cedible" query) |
 | `folio` | Integer | Folio number (when available) |
 | `content` | Mixed | Returns content based on query type |
-| `has_document?` | Boolean | True if document object is available |
+| `document?` | Boolean | True if document object is available |
 | `decode_pdf` | String | Decoded PDF binary data |
 | `decode_xml` | String | Decoded XML string (ISO-8859-1 → UTF-8) |
 | `decode_cedible` | String | Decoded Cedible binary data |
@@ -488,7 +488,7 @@ rescue Openfactura::DocumentError => e
   puts "Description: #{e.error_description}"
 
   # Check if error has field-specific details
-  if e.has_details?
+  if e.details?
     puts "Fields with errors: #{e.error_fields.join(', ')}"
 
     # Get details for a specific field

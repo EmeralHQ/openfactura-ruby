@@ -25,7 +25,7 @@ RSpec.describe Openfactura::DocumentQueryResponse do
 
         expect(response.token).to eq(token)
         expect(response.query_type).to eq("json")
-        expect(response.has_document?).to be true
+        expect(response.document?).to be true
         expect(response.document).to be_a(Openfactura::Document)
         expect(response.document.id).to eq(1)
         expect(response.document.folio).to eq(12345)
@@ -80,7 +80,7 @@ RSpec.describe Openfactura::DocumentQueryResponse do
         expect(response.token).to eq(token)
         expect(response.query_type).to eq("status")
         expect(response.status).to eq("Aceptado")
-        expect(response.has_document?).to be true
+        expect(response.document?).to be true
         expect(response.document.status).to eq("Aceptado")
       end
     end

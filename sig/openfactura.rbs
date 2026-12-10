@@ -54,8 +54,6 @@ module Openfactura
 
     def get: (String path, ?Hash[Symbol, untyped] options) -> untyped
     def post: (String path, ?Hash[Symbol, untyped] options) -> untyped
-    def put: (String path, ?Hash[Symbol, untyped] options) -> untyped
-    def delete: (String path, ?Hash[Symbol, untyped] options) -> untyped
   end
 
   def self.configure: () { (Config) -> void } -> void

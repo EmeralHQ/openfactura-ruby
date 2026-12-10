@@ -38,14 +38,12 @@ module Openfactura
           "Idempotency-Key" => idempotency_key
         }
 
-        # Make request
-        # HTTParty automatically converts hash to JSON, so we pass the hash directly
+        # Client#post serializes the body hash to JSON
         begin
           response_data = @client.post("/v2/dte/document", body: body, headers: headers)
-          response = Openfactura::DocumentResponse.new(response_data)
-          # Add idempotency_key to response
-          response.idempotency_key = idempotency_key
-          response
+          document_response = Openfactura::DocumentResponse.new(response_data)
+          document_response.idempotency_key = idempotency_key
+          document_response
         rescue Openfactura::ApiError => e
           # A body in the OF-xx format { "error": { "message", "code", "details" } } becomes a
           # DocumentError; anything else stays the ApiError, which carries the raw body.
