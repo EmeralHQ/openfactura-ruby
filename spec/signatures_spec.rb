@@ -19,8 +19,7 @@ RSpec.describe "sig/openfactura.rbs" do
 
   LIB = File.expand_path("../lib", __dir__)
 
-  # Only what the gem defines counts: spec fixtures (SandboxCompanies) and methods that HTTParty
-  # adds to Client are not the gem's API.
+  # Only what the gem defines counts: spec fixtures such as SandboxCompanies are not the gem's API.
   def in_lib?(location)
     location&.first&.start_with?(LIB)
   end

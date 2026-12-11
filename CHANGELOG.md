@@ -104,6 +104,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_group`. Development-only change: no runtime or public API impact
 
 ### Removed
+- **`include HTTParty` in `Client`, and with it the class-level methods it added (`Client.get`,
+  `Client.post`, `Client.default_options`, `Client.base_uri`, `Client.headers`…). Breaking.** The
+  client stopped using them in #11 and dispatches through `HTTParty`'s module functions with
+  per-instance options. They were left as public API that sent requests without the instance's API
+  key or base URL, and as the class-level state behind the cross-tenant key leak of #6.
+  **Migration**: build a client and call its instance methods (`Client.new(api_key: ...).get(path)`)
 - **`Client#put` and `Client#delete`. Breaking.** No endpoint used them, and unlike `#post` they did
   not serialize a hash body to JSON (#20)
 - **`Openfactura::SandboxCompanies` is no longer part of the gem. Breaking.** It embedded the

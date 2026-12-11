@@ -365,6 +365,12 @@ RSpec.describe Openfactura::Client do
       expect(sandbox.base_url).to eq(Openfactura::Config::SANDBOX_URL)
       expect(production.base_url).to eq(Openfactura::Config::PRODUCTION_URL)
     end
+
+    # `include HTTParty` le daba a la clase verbos y opciones compartidas (Client.get,
+    # Client.default_options…): el estado de clase que filtraba la key entre tenants en #6.
+    it "exposes no class-level HTTP verbs or options, only per-instance ones" do
+      expect(described_class).not_to respond_to(:get, :post, :default_options, :base_uri, :headers)
+    end
   end
 
   describe "construction" do

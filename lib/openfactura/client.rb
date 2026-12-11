@@ -11,8 +11,6 @@ require_relative "error"
 module Openfactura
   # HTTP client for Open Factura API
   class Client
-    include HTTParty
-
     DEFAULT_ENVIRONMENT = :sandbox
     DEFAULT_TIMEOUT = 30
     DEFAULT_MAX_RETRIES = 2
