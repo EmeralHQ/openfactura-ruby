@@ -175,5 +175,5 @@ El código, nombres de métodos y docs del gem van en **inglés**; las claves de
 5. Si el request lleva estructura de documento nueva, crear clase DSL siguiendo el patrón (REQUIRED_FIELDS / to_api_hash / auto-conversión de hashes).
 6. Manejo de errores: apoyarse en `Client#handle_response`; solo agregar rescate específico si el endpoint tiene formato de error propio (como OF-xx en emisión).
 7. Specs: unitario con WebMock (casos éxito + errores API) y, si aplica, escenario en `spec/integration/` contra sandbox.
-8. Documentar: README (sección de uso + glosario) y CHANGELOG.md.
+8. Documentar: README (sección de uso + glosario) y CHANGELOG.md. Todo método público nuevo lleva su firma en `sig/openfactura.rbs`; `spec/signatures_spec.rb` falla si falta o si queda una firma sin método.
 9. Si la API cambió (campo/endpoint nuevo), actualizar también la referencia correspondiente en `.claude/skills/openfactura-api/references/` — es la fuente de verdad local (ver skill `api-sync` para regenerarla desde la doc oficial).

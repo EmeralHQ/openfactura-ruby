@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `sig/openfactura.rbs` now covers the whole public API: the facade, `Client`, the DSL classes
+  (`Documents`, `Organizations`, `Dte`, `Receiver`, `Issuer`, `DteItem`, `Totals`), the resources
+  and the error hierarchy, with `DocumentError < Error`. It used to cover only `Config` and `Client`.
+  Values that come straight from the API stay `untyped`. A new spec fails when a public method has
+  no signature or a signature has no method, so the file cannot fall behind the code again (#22)
 - Shared Emeral workflow skills for Claude Code: `branch-strategy`, `release` and `commit`
 - Branching strategy doc (`docs/BRANCHING_STRATEGY.md`) and pull request template
 - GitHub Actions CI (`.github/workflows/ci.yml`): RSpec on Ruby 3.3, 3.4 and 4.0, RuboCop, and a
