@@ -337,7 +337,7 @@ wrong amounts, so the only fix after emitting is a credit note. `0` is still a v
 ```ruby
 issuer = Openfactura::DSL::Issuer.new(
   rut: "76795561-8",                    # Required
-  business_name: "HAULMER SPA",         # Required (automatically truncated to 100 characters)
+  business_name: "HAULMER CHILE SPA",   # Required (automatically truncated to 100 characters)
   business_activity: "VENTA AL POR MENOR",  # Required (automatically truncated to 80 characters)
   economic_activity_code: "479100",     # Required
   address: "ARTURO PRAT 527",           # Required
@@ -709,7 +709,7 @@ For development and testing, Open Factura provides two sandbox companies:
 ### Haulmer SPA
 - **API Key**: `928e15a2d14d4a6292345f04960f4bd3`
 - **RUT**: `76795561-8`
-- **Razón Social**: `HAULMER SPA`
+- **Razón Social**: `HAULMER CHILE SPA`
 
 ### Hosty SPA
 - **API Key**: `41eb78998d444dbaa4922c410ef14057`

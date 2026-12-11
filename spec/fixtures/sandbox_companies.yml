@@ -5,7 +5,7 @@ companies:
   haulmer:
     apikey: "928e15a2d14d4a6292345f04960f4bd3"
     rut_emisor: "76795561-8"
-    razon_social: "HAULMER SPA"
+    razon_social: "HAULMER CHILE SPA"
     giro_emisor: "VENTA AL POR MENOR EN EMPRESAS DE VENTA A DISTANCIA VÍA INTERNET; COMERCIO ELEC"
     actividad_economica: 479100
     direccion_origen: "ARTURO PRAT 527   CURICO"
@@ -13,7 +13,7 @@ companies:
     codigo_sii_sucursal: "81303347"
     issuer:
       rut: "76795561-8"
-      razon_social: "HAULMER SPA"
+      razon_social: "HAULMER CHILE SPA"
       giro: "VENTA AL POR MENOR EN EMPRESAS DE VENTA A DISTANCIA VÍA INTERNET; COMERCIO ELEC"
       actividad_economica: 479100
       direccion: "ARTURO PRAT 527   CURICO"
