@@ -83,6 +83,8 @@ El ambiente de desarrollo es completamente operativo y no requiere cuenta. Las e
 }
 ```
 
+> **Desactualizado en la doc oficial (verificado en sandbox 2026-12-11):** la organización de la API key de Haulmer está registrada como **`HAULMER CHILE SPA`**. Con `RznSoc: "HAULMER SPA"`, cada emisión devuelve `WARNING: [{"RznSoc": "Razón Social no corresponde con nuestros registros"}]` (no bloquea). `GET /v2/dte/organization` también devuelve otro giro, `Acteco` 641990 y dirección `A PRAT 545 DP 2`, pero los valores de arriba no generan WARNING. Fuente segura: `Openfactura.organizations.current_as_issuer`.
+
 **Hosty**
 
 ```json

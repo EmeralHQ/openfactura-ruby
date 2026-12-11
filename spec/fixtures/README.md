@@ -4,7 +4,7 @@ This directory contains configuration data for sandbox companies provided by Ope
 
 ## Available Companies
 
-### HAULMER SPA
+### HAULMER CHILE SPA
 - **RUT**: 76795561-8
 - **API Key**: 928e15a2d14d4a6292345f04960f4bd3
 - **Giro**: VENTA AL POR MENOR EN EMPRESAS DE VENTA A DISTANCIA VÍA INTERNET; COMERCIO ELEC

@@ -6,7 +6,7 @@ RSpec.describe Openfactura::SandboxCompanies do
       company = described_class[:haulmer]
       expect(company[:apikey]).to eq("928e15a2d14d4a6292345f04960f4bd3")
       expect(company[:rut_emisor]).to eq("76795561-8")
-      expect(company[:razon_social]).to eq("HAULMER SPA")
+      expect(company[:razon_social]).to eq("HAULMER CHILE SPA")
     end
 
     it "returns Hosty company data" do
@@ -26,7 +26,7 @@ RSpec.describe Openfactura::SandboxCompanies do
       company = described_class.configure_with(:haulmer)
       expect(Openfactura::Config.api_key).to eq("928e15a2d14d4a6292345f04960f4bd3")
       expect(Openfactura::Config.environment).to eq(:sandbox)
-      expect(company[:razon_social]).to eq("HAULMER SPA")
+      expect(company[:razon_social]).to eq("HAULMER CHILE SPA")
     end
 
     it "configures Openfactura with Hosty API key" do
@@ -47,7 +47,7 @@ RSpec.describe Openfactura::SandboxCompanies do
       companies = described_class.all
       expect(companies).to have_key(:haulmer)
       expect(companies).to have_key(:hosty)
-      expect(companies[:haulmer][:razon_social]).to eq("HAULMER SPA")
+      expect(companies[:haulmer][:razon_social]).to eq("HAULMER CHILE SPA")
       expect(companies[:hosty][:razon_social]).to eq("HOSTY SPA")
     end
   end
@@ -56,7 +56,7 @@ RSpec.describe Openfactura::SandboxCompanies do
     it "provides issuer data for Haulmer" do
       issuer = described_class[:haulmer][:issuer]
       expect(issuer[:rut]).to eq("76795561-8")
-      expect(issuer[:razon_social]).to eq("HAULMER SPA")
+      expect(issuer[:razon_social]).to eq("HAULMER CHILE SPA")
       expect(issuer[:codigo_sii_sucursal]).to eq("81303347")
     end
 
