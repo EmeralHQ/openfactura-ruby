@@ -5,6 +5,7 @@ require_relative "receiver"
 require_relative "dte_item"
 require_relative "totals"
 require_relative "issuer"
+require_relative "reference"
 
 module Openfactura
   module DSL
@@ -25,6 +26,10 @@ module Openfactura
         112  # Nota de Crédito de Exportación
       ].freeze
 
+      # Credit and debit notes, local and export. The SII requires them to reference the document they
+      # modify, with a CodRef (formato DTE: Referencia zone and CodRef are mandatory for 56, 61, 111, 112)
+      NOTE_TYPES = [56, 61, 111, 112].freeze
+
       # Valid date range for emission_date
       MIN_EMISSION_DATE = Date.new(2003, 4, 1).freeze
       MAX_EMISSION_DATE = Date.new(2050, 12, 31).freeze
@@ -32,7 +37,7 @@ module Openfactura
       attr_reader :type
       attr_reader :emission_date
       attr_accessor :folio, :purchase_transaction_type, :sale_transaction_type, :payment_form
-      attr_accessor :receiver, :items, :totals, :issuer
+      attr_accessor :receiver, :items, :totals, :issuer, :references
 
       # Setter for emission_date with validation
       # @param value [String, Date] Emission date in YYYY-MM-DD format
@@ -89,6 +94,12 @@ module Openfactura
         # Convert issuer to Issuer object if it's a hash
         issuer_data = attributes[:issuer] || attributes["issuer"]
         @issuer = issuer_data.is_a?(Issuer) ? issuer_data : (issuer_data ? Issuer.new(issuer_data) : nil)
+
+        # Convert references to Reference objects if they're hashes
+        references_data = attributes[:references] || attributes["references"] || []
+        @references = references_data.map do |reference|
+          reference.is_a?(Reference) ? reference : Reference.new(reference)
+        end
       end
 
       # Convert to API format hash (with Spanish/CamelCase keys)
@@ -109,6 +120,8 @@ module Openfactura
         totals_hash = @totals.to_api_hash
         # Validate each item (will raise ValidationError if any item is invalid)
         items_hash = @items.map(&:to_api_hash)
+        validate_note_references!
+        references_hash = @references.map(&:to_api_hash)
 
         dte = {
           Encabezado: {
@@ -118,6 +131,8 @@ module Openfactura
           },
           Detalle: items_hash
         }
+        # The API expects the sections in SII order: Encabezado, Detalle, (DscRcgGlobal), Referencia
+        dte[:Referencia] = references_hash unless references_hash.empty?
 
         # Add Emisor if provided (will raise ValidationError if invalid)
         dte[:Encabezado][:Emisor] = @issuer.to_api_hash if @issuer
@@ -132,6 +147,28 @@ module Openfactura
       end
 
       private
+
+      # A credit or debit note without a reference, or without the CodRef saying what it does to the
+      # referenced document, is rejected by the API after the call is spent.
+      # @raise [ValidationError]
+      def validate_note_references!
+        return unless NOTE_TYPES.include?(@type)
+
+        if @references.empty?
+          raise Openfactura::ValidationError.new(
+            "Dte validation failed: type #{@type} must reference the document it modifies (Referencia)",
+            errors: { references: [:missing] },
+          )
+        end
+
+        return if @references.all?(&:code)
+
+        raise Openfactura::ValidationError.new(
+          "Dte validation failed: every reference of a type #{@type} note needs a code (CodRef): " \
+            "#{Reference::VOID} void, #{Reference::CORRECT_TEXT} correct text, #{Reference::CORRECT_AMOUNTS} correct amounts",
+          errors: { references: [:code] },
+        )
+      end
 
       # Validate DTE type
       # @param type [Integer] DTE type to validate

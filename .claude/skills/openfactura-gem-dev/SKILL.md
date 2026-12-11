@@ -32,6 +32,7 @@ lib/openfactura.rb              # Entrypoint: Zeitwerk loader + módulo con acce
 │   ├── receiver.rb             # Receptor
 │   ├── dte_item.rb             # Línea de detalle
 │   ├── totals.rb               # Totales
+│   ├── reference.rb            # Referencia (obligatoria en notas 56/61/111/112)
 │   └── issuer.rb               # Emisor
 ├── resources/                  # (Zeitwerk: collapse — clases viven en Openfactura::, no ::Resources)
 │   ├── organization.rb         # Organization (respuesta de /organization)
@@ -78,13 +79,12 @@ Gaps funcionales dentro de lo ya cubierto:
 - **Boletas (39/41)**: la doc de emisión de la API las cubre explícitamente, pero `Dte::VALID_DTE_TYPES` no incluye 39 ni 41. Implica además soportar `IndServicio`, `MedioPago` (cambio API 10/02/2026) y montos con IVA incluido (ver skill `sii-dte-formato`).
 - **Tipos 46/110/111/112**: el gem los lista en `VALID_DTE_TYPES`, pero la doc de emisión de OpenFactura NO los documenta (solo 33/34/39/41/43/52/56/61). Verificar contra sandbox antes de prometer soporte; considerar alinearlos o marcar como no verificados.
 - **Guías de despacho (52)**: campos de la Resolución 154/2025 son WARNING hoy y serán obligatorios (cambio API 28/05/2026); el DSL no los modela (`IndTraslado`, transporte).
-- **Referencias entre documentos** (`Referencia`, obligatoria para NC/ND 56/61): el DSL `Dte` no modela referencias — hoy no se puede emitir una nota de crédito correcta.
 - **Descuentos/recargos globales** (`DscRcgGlobal`): no modelado.
 - `organizations.documents` retorna Hash crudo, sin objeto tipado.
 
 ## Convenciones del DSL
 
-Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`):
+Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`, `Reference`):
 
 1. `REQUIRED_FIELDS = %i[...].freeze` + `validate_required_fields!` que lanza `Openfactura::ValidationError` al convertir (no al construir).
 2. `initialize(attributes = {})` acepta claves símbolo o string (`attributes[:x] || attributes["x"]`).
@@ -135,8 +135,15 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`):
 | | purchase_transaction_type | `TpoTranCompra` | opcional |
 | | sale_transaction_type | `TpoTranVenta` | opcional |
 | | payment_form | `FmaPago` | opcional |
+| | references | `Referencia` | array de `Reference`; obligatorio con `code` en `NOTE_TYPES` (56/61/111/112) |
+| Reference | line_number | `NroLinRef` | `to_i` |
+| | document_type | `TpoDocRef` | `to_s` (ALFA 3) |
+| | folio | `FolioRef` | `to_s` (ALFA 18) |
+| | date | `FchRef` | `Date` → YYYY-MM-DD |
+| | code | `CodRef` | opcional (obligatorio en notas), `to_i`; valida 1/2/3 (`VOID`, `CORRECT_TEXT`, `CORRECT_AMOUNTS`) |
+| | reason | `RazonRef` | opcional, trunca a 90 |
 
-`Dte#to_api_hash` ensambla `{ Encabezado: { IdDoc, Receptor, Totales, Emisor? }, Detalle: [...] }`.
+`Dte#to_api_hash` ensambla `{ Encabezado: { IdDoc, Receptor, Totales, Emisor? }, Detalle: [...], Referencia: [...]? }` (orden SII de secciones).
 
 ### Jerarquía de errores
 

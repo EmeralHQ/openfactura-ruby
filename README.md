@@ -241,9 +241,45 @@ dte = Openfactura::DSL::Dte.new(
   issuer: issuer,               # Optional: Issuer object or hash
   purchase_transaction_type: "1",  # Optional
   sale_transaction_type: "2",      # Optional
-  payment_form: "3"                # Optional
+  payment_form: "3",               # Optional
+  references: [reference]          # Optional, required for notes 56/61/111/112: Reference objects or hashes
 )
 ```
+
+#### Reference
+
+Credit and debit notes (56, 61, 111, 112) must reference the document they modify; the API rejects
+them otherwise. Any other document can also carry references, such as a purchase order (`801`).
+
+```ruby
+credit_note = Openfactura::DSL::Dte.new(
+  type: 61,
+  receiver: receiver,
+  items: [item],
+  totals: totals,
+  references: [
+    Openfactura::DSL::Reference.new(
+      line_number: 1,                 # Required (NroLinRef)
+      document_type: 33,              # Required (TpoDocRef): SII code of the referenced document
+      folio: 211356,                  # Required (FolioRef)
+      date: "2026-12-11",             # Required (FchRef): String YYYY-MM-DD or Date
+      code: Openfactura::DSL::Reference::CORRECT_AMOUNTS, # CodRef, required in notes (see below)
+      reason: "Corrige precio"        # Optional (RazonRef), truncated to 90 characters
+    )
+  ]
+)
+```
+
+`code` says what the note does to the referenced document:
+
+| Constant | CodRef | Meaning |
+|---|---|---|
+| `Reference::VOID` | 1 | Voids the referenced document |
+| `Reference::CORRECT_TEXT` | 2 | Corrects text only; the item amounts must be 0 |
+| `Reference::CORRECT_AMOUNTS` | 3 | Corrects amounts |
+
+A note without references, or with a reference without `code`, raises
+`Openfactura::ValidationError` before the request is sent.
 
 #### Receiver
 
@@ -744,6 +780,8 @@ The gem supports the following DTE types:
 - **111**: Nota de Débito de Exportación
 - **112**: Nota de Crédito de Exportación
 
+Notes (56, 61, 111, 112) require `references` (see [Reference](#reference)).
+
 ## English-Spanish Glossary
 
 This glossary maps Open Factura API terms (in Spanish) to the English class and method names used in this gem:
@@ -780,6 +818,7 @@ This glossary maps Open Factura API terms (in Spanish) to the English class and 
 | Item de DTE | `Openfactura::DSL::DteItem` | `lib/openfactura/dsl/dte_item.rb` |
 | Totales | `Openfactura::DSL::Totals` | `lib/openfactura/dsl/totals.rb` |
 | Emisor | `Openfactura::DSL::Issuer` | `lib/openfactura/dsl/issuer.rb` |
+| Referencia | `Openfactura::DSL::Reference` | `lib/openfactura/dsl/reference.rb` |
 
 ### DSL Modules
 

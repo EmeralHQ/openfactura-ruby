@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **References (`Referencia`), so the gem can emit credit and debit notes.** `Dte` takes
+  `references:`, an array of `Openfactura::DSL::Reference` objects or hashes (`line_number`,
+  `document_type`, `folio`, `date`, `code`, `reason` → `NroLinRef`, `TpoDocRef`, `FolioRef`,
+  `FchRef`, `CodRef`, `RazonRef`). `Reference::VOID`, `CORRECT_TEXT` and `CORRECT_AMOUNTS` name the
+  CodRef values 1, 2 and 3. Before, a note 56/61 built with the gem had no way to carry a reference
+  and the API rejected it with `OF-10.1` "Debe tener datos referencia" (verified on the sandbox on
+  2026-12-11). Notes (56, 61, 111, 112) without references, or with a reference without `code`, now
+  raise `Openfactura::ValidationError` before the request. This is stricter, but no note that worked
+  stops working: the API rejects 56/61 without a reference, and the SII requires one in 111/112 too
 - `sig/openfactura.rbs` now covers the whole public API: the facade, `Client`, the DSL classes
   (`Documents`, `Organizations`, `Dte`, `Receiver`, `Issuer`, `DteItem`, `Totals`), the resources
   and the error hierarchy, with `DocumentError < Error`. It used to cover only `Config` and `Client`.
