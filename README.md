@@ -412,7 +412,8 @@ org_with_logo = Openfactura.organizations.current(extra_fields: "logo")
 
 # Get organization authorized documents with available folios
 documents_info = Openfactura.organizations.documents
-# Returns: { rut: "...", documentos: [{ dte: "33", disponible: 100, vencimiento: "..." }, ...] }
+# Returns the API's JSON as is, with String keys:
+# { "rut" => "...", "documentos" => [{ "dte" => "33", "disponible" => 100, "vencimiento" => "..." }, ...] }
 ```
 
 ### Querying Emitted Documents

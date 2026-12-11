@@ -66,6 +66,9 @@ RSpec.describe Openfactura::Client do
       expect do
         client.post("/v1/test", body: {})
       end.to raise_error(Openfactura::ApiError) do |error|
+        # Regresión de #8: el re-wrap del 400 borraba status_code y response_body.
+        expect(error.status_code).to eq(400)
+        expect(error.response_body).to eq(error_response)
         # Verify error message includes code and message from Open Factura format
         expect(error.message).to include("[OF-01]")
         expect(error.message).to include("Faltan datos obligatorios")

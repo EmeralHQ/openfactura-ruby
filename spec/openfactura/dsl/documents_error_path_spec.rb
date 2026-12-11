@@ -2,9 +2,8 @@
 
 # Regression for #9 (OF-xx DocumentError mapping) and #10 (DocumentError hierarchy) at the RIGHT
 # level: this drives `emit` through a REAL Client + WebMock, exercising the full
-# request → handle_response → rescue → DocumentError path. The existing documents_spec.rb uses
-# `instance_double(Client)` and hands in a pre-populated ApiError, which bypasses that path and
-# hid these bugs (see #21).
+# request → handle_response → rescue → DocumentError path. documents_spec.rb used to stub a double
+# of Client that raised a hand-built ApiError, which bypassed that path and hid these bugs (#21).
 RSpec.describe "Documents#emit error path (real HTTP)" do
   before do
     Openfactura.reset!

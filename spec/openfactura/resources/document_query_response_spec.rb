@@ -8,7 +8,9 @@ RSpec.describe Openfactura::DocumentQueryResponse do
 
   describe "#initialize" do
     context "with json query type" do
-      it "initializes with document data" do
+      # La API no manda este body plano (anida el DTE en "json", ver el spec siguiente). Se mantiene
+      # porque la lectura plana sigue como fallback de map_response_to_document.
+      it "still maps a flat body, the fallback when there is no nested json" do
         response_data = {
           id: 1,
           token: token,

@@ -2,9 +2,28 @@
 
 require "base64"
 
+# Real Client + WebMock (#21): every spec asserts the JSON and headers that actually travel, and
+# answers with bodies shaped like the API's, parsed with String keys. A double of Client accepted
+# any body and handed back Symbol-keyed hashes the API never sends, so it could not catch a
+# serialization or parsing bug.
 RSpec.describe Openfactura::DSL::Documents do
-  let(:client) { instance_double(Openfactura::Client) }
+  let(:client) { Openfactura::Client.new(api_key: "test-api-key", environment: :sandbox, max_retries: 0) }
   let(:documents) { described_class.new(client) }
+  let(:emit_url) { "#{client.base_url}/v2/dte/document" }
+
+  # The requests the stubbed POST received, so a spec can read the body and headers it was sent.
+  let(:sent) { [] }
+
+  def stub_emit(body = { TOKEN: "test-token-123" })
+    stub_request(:post, emit_url).with(headers: { "apikey" => "test-api-key" }).to_return do |request|
+      sent << request
+      { status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" } }
+    end
+  end
+
+  def sent_body
+    JSON.parse(sent.last.body)
+  end
 
   let(:receiver) do
     Openfactura::DSL::Receiver.new(
@@ -56,24 +75,18 @@ RSpec.describe Openfactura::DSL::Documents do
   end
 
   describe "#emit" do
-    let(:success_response) do
-      {
-        TOKEN: "test-token-123",
-        FOLIO: 12345,
-        PDF: "base64pdfcontent",
-        XML: "base64xmlcontent"
-      }
-    end
-
     context "with valid DTE and issuer" do
-      it "emits a document successfully" do
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: hash_including(dte: hash_including(Encabezado: anything)),
-          headers: hash_including("Idempotency-Key" => anything)
-        ).and_return(success_response)
+      it "posts the DTE in the API's format and maps the answer" do
+        stub_emit({ TOKEN: "test-token-123", FOLIO: 12345, PDF: "base64pdfcontent", XML: "base64xmlcontent" })
 
         response = documents.emit(dte: dte, issuer: issuer, response: ["PDF", "XML", "FOLIO", "TOKEN"])
+
+        expect(sent_body["response"]).to eq(["PDF", "XML", "FOLIO", "TOKEN"])
+        expect(sent_body.dig("dte", "Encabezado", "IdDoc", "TipoDTE")).to eq(33)
+        expect(sent_body.dig("dte", "Encabezado", "Emisor", "RUTEmisor")).to eq("76795561-8")
+        expect(sent_body.dig("dte", "Encabezado", "Receptor", "RUTRecep")).to eq("76430498-5")
+        expect(sent_body.dig("dte", "Detalle", 0, "MontoItem")).to eq(2000)
+        expect(sent.last.headers["Content-Type"]).to eq("application/json")
 
         expect(response).to be_a(Openfactura::DocumentResponse)
         expect(response.token).to eq("test-token-123")
@@ -82,87 +95,59 @@ RSpec.describe Openfactura::DSL::Documents do
         expect(response.xml).to eq("base64xmlcontent")
       end
 
-      it "generates idempotency_key if not provided" do
-        allow(SecureRandom).to receive(:uuid).and_return("generated-uuid-123")
+      it "asks only for the TOKEN by default" do
+        stub_emit
 
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: anything,
-          headers: hash_including("Idempotency-Key" => "generated-uuid-123")
-        ).and_return(success_response)
+        documents.emit(dte: dte, issuer: issuer)
+
+        expect(sent_body["response"]).to eq(["TOKEN"])
+      end
+
+      it "generates an Idempotency-Key when none is given and returns it" do
+        allow(SecureRandom).to receive(:uuid).and_return("generated-uuid-123")
+        stub_emit
 
         response = documents.emit(dte: dte, issuer: issuer)
 
+        expect(sent.last.headers["Idempotency-Key"]).to eq("generated-uuid-123")
         expect(response.idempotency_key).to eq("generated-uuid-123")
       end
 
-      it "uses provided idempotency_key" do
-        custom_key = "my-custom-key-12345"
+      it "sends the Idempotency-Key it is given" do
+        stub_emit
 
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: anything,
-          headers: hash_including("Idempotency-Key" => custom_key)
-        ).and_return(success_response)
+        response = documents.emit(dte: dte, issuer: issuer, idempotency_key: "my-custom-key-12345")
 
-        response = documents.emit(dte: dte, issuer: issuer, idempotency_key: custom_key)
-
-        expect(response.idempotency_key).to eq(custom_key)
+        expect(sent.last.headers["Idempotency-Key"]).to eq("my-custom-key-12345")
+        expect(response.idempotency_key).to eq("my-custom-key-12345")
       end
 
-      it "includes custom fields in request body" do
-        custom_fields = { informationNote: "Nota informativa", paymentNote: "Pago a 30 días" }
+      it "sends custom, ivaExceptional and sendEmail under the API's keys" do
+        stub_emit
+        custom = { informationNote: "Nota informativa", paymentNote: "Pago a 30 días" }
+        send_email = { to: "cliente@example.com", subject: "Su factura electrónica" }
 
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: hash_including(custom: custom_fields),
-          headers: anything
-        ).and_return(success_response)
+        documents.emit(dte: dte, issuer: issuer, custom: custom, iva_exceptional: ["ARTESANO"], send_email: send_email)
 
-        documents.emit(dte: dte, issuer: issuer, custom: custom_fields)
+        expect(sent_body["custom"]).to eq("informationNote" => "Nota informativa", "paymentNote" => "Pago a 30 días")
+        expect(sent_body["ivaExceptional"]).to eq(["ARTESANO"])
+        expect(sent_body["sendEmail"]).to eq("to" => "cliente@example.com", "subject" => "Su factura electrónica")
       end
 
-      it "includes iva_exceptional in request body" do
-        iva_exceptional = ["ARTESANO"]
+      it "leaves the optional sections out when they are not given" do
+        stub_emit
 
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: hash_including(ivaExceptional: iva_exceptional),
-          headers: anything
-        ).and_return(success_response)
+        documents.emit(dte: dte, issuer: issuer)
 
-        documents.emit(dte: dte, issuer: issuer, iva_exceptional: iva_exceptional)
+        expect(sent_body.keys).to contain_exactly("dte", "response")
       end
 
-      it "includes send_email in request body" do
-        send_email = {
-          to: "cliente@example.com",
-          subject: "Su factura electrónica",
-          body: "Adjunto encontrará su factura"
-        }
+      it "sets the issuer on a DTE that has none" do
+        stub_emit
 
-        expect(client).to receive(:post).with(
-          "/v2/dte/document",
-          body: hash_including(sendEmail: send_email),
-          headers: anything
-        ).and_return(success_response)
+        documents.emit(dte: dte, issuer: issuer)
 
-        documents.emit(dte: dte, issuer: issuer, send_email: send_email)
-      end
-
-      it "sets issuer in DTE if not already set" do
-        dte_without_issuer = Openfactura::DSL::Dte.new(
-          type: 33,
-          receiver: receiver,
-          items: [item],
-          totals: totals
-        )
-
-        expect(client).to receive(:post).and_return(success_response)
-
-        documents.emit(dte: dte_without_issuer, issuer: issuer)
-
-        expect(dte_without_issuer.issuer).to eq(issuer)
+        expect(dte.issuer).to eq(issuer)
       end
     end
 
@@ -180,62 +165,8 @@ RSpec.describe Openfactura::DSL::Documents do
       end
     end
 
-    context "with API errors" do
-      it "raises DocumentError when API returns error structure" do
-        error_response = {
-          error: {
-            message: "Faltan datos obligatorios",
-            code: "OF-01",
-            details: [
-              { field: "Encabezado.Emisor.RUTEmisor", issue: "Campo requerido" }
-            ]
-          }
-        }
-
-        api_error = Openfactura::ApiError.new("Bad Request", status_code: 400, response_body: error_response)
-
-        expect(client).to receive(:post).and_raise(api_error)
-
-        expect do
-          documents.emit(dte: dte, issuer: issuer)
-        end.to raise_error(Openfactura::DocumentError) do |error|
-          expect(error.code).to eq("OF-01")
-          expect(error.message).to eq("Faltan datos obligatorios")
-          expect(error.details?).to be true
-          expect(error.error_fields).to include("Encabezado.Emisor.RUTEmisor")
-        end
-      end
-
-      it "raises DocumentError when API returns error structure as string" do
-        error_response_string = {
-          error: {
-            message: "Tipo Dte no soportado",
-            code: "OF-05"
-          }
-        }.to_json
-
-        api_error = Openfactura::ApiError.new("Bad Request", status_code: 400, response_body: error_response_string)
-
-        expect(client).to receive(:post).and_raise(api_error)
-
-        expect do
-          documents.emit(dte: dte, issuer: issuer)
-        end.to raise_error(Openfactura::DocumentError) do |error|
-          expect(error.code).to eq("OF-05")
-          expect(error.message).to eq("Tipo Dte no soportado")
-        end
-      end
-
-      it "raises ApiError when response doesn't contain error structure" do
-        api_error = Openfactura::ApiError.new("Internal Server Error", status_code: 500, response_body: { message: "Server error" })
-
-        expect(client).to receive(:post).and_raise(api_error)
-
-        expect do
-          documents.emit(dte: dte, issuer: issuer)
-        end.to raise_error(Openfactura::ApiError)
-      end
-    end
+    # The OF-xx error path (DocumentError, its hierarchy, OF-06 token, plain ApiError) is covered
+    # through the real client in documents_error_path_spec.rb.
 
     describe "receiver validation" do
       it "raises ValidationError before sending request when receiver is missing required fields" do
@@ -432,99 +363,61 @@ RSpec.describe Openfactura::DSL::Documents do
   end
 
   describe "#find_by_token" do
-    it "finds a document by token with json value" do
-      token = "test-token-123"
-      response_data = {
-        id: 1,
-        token: token,
-        folio: 12345,
-        status: "sent"
-      }
+    let(:token) { "dummy-token" }
 
-      expect(client).to receive(:get).with("/v2/dte/document/#{token}/json").and_return(response_data)
-
-      response = documents.find_by_token(token: token, value: "json")
-      expect(response).to be_a(Openfactura::DocumentQueryResponse)
-      expect(response.token).to eq(token)
-      expect(response.query_type).to eq("json")
-      expect(response.document?).to be true
-      expect(response.document).to be_a(Openfactura::Document)
-      expect(response.document.id).to eq(1)
-      expect(response.document.folio).to eq(12345)
-      expect(response.document.status).to eq("sent")
+    def stub_query(value, body)
+      stub_request(:get, "#{client.base_url}/v2/dte/document/#{token}/#{value}")
+        .with(headers: { "apikey" => "test-api-key" })
+        .to_return(status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" })
     end
 
-    it "finds a document by token with status value" do
-      token = "test-token-123"
-      status_string = "Aceptado"
+    # Regresión de #47/#48: la API anida el DTE en "json", con claves SII y números como String.
+    it "maps the DTE of a json query" do
+      stub_query("json", {
+        json: { Encabezado: { IdDoc: { TipoDTE: "33", Folio: "4321" }, Totales: { MntTotal: "1190" } } },
+        token: token,
+        FchRecepSII: "",
+        FchRecepOF: "2026-01-15 10:00:00.0000",
+      })
 
-      expect(client).to receive(:get).with("/v2/dte/document/#{token}/status").and_return(status_string)
+      response = documents.find_by_token(token: token, value: "json")
+
+      expect(response).to be_a(Openfactura::DocumentQueryResponse)
+      expect(response.query_type).to eq("json")
+      expect(response.folio).to eq(4321)
+      expect(response.document?).to be true
+      expect(response.document.type).to eq(33)
+      expect(response.document.amount).to eq(1190)
+    end
+
+    it "returns the plain status of a status query" do
+      stub_query("status", { estado: "Aceptado", token: token })
 
       response = documents.find_by_token(token: token, value: "status")
-      expect(response).to be_a(Openfactura::DocumentQueryResponse)
-      expect(response.token).to eq(token)
-      expect(response.query_type).to eq("status")
+
       expect(response.status).to eq("Aceptado")
-      expect(response.document?).to be true
       expect(response.document.status).to eq("Aceptado")
     end
 
-    it "finds a document by token with pdf value" do
-      token = "test-token-123"
+    it "returns the base64 PDF and the folio of a pdf query" do
       pdf_binary = "pdf binary content"
-      base64_content = Base64.encode64(pdf_binary)
-      response_data = {
-        pdf: base64_content,
-        folio: 12345
-      }
-
-      expect(client).to receive(:get).with("/v2/dte/document/#{token}/pdf").and_return(response_data)
+      stub_query("pdf", { pdf: Base64.encode64(pdf_binary), folio: 12345 })
 
       response = documents.find_by_token(token: token, value: "pdf")
-      expect(response).to be_a(Openfactura::DocumentQueryResponse)
-      expect(response.token).to eq(token)
-      expect(response.query_type).to eq("pdf")
-      expect(response.pdf).to eq(base64_content)
+
       expect(response.folio).to eq(12345)
       expect(response.decode_pdf).to eq(pdf_binary)
     end
 
-    it "finds a document by token with xml value" do
-      token = "test-token-123"
-      response_data = {
-        xml: "base64xmlcontent",
-        folio: 12345
-      }
+    it "returns the base64 content of xml and cedible queries" do
+      stub_query("xml", { xml: "base64xmlcontent", folio: 12345 })
+      stub_query("cedible", { cedible: "base64cediblecontent", folio: 12345 })
 
-      expect(client).to receive(:get).with("/v2/dte/document/#{token}/xml").and_return(response_data)
-
-      response = documents.find_by_token(token: token, value: "xml")
-      expect(response).to be_a(Openfactura::DocumentQueryResponse)
-      expect(response.token).to eq(token)
-      expect(response.query_type).to eq("xml")
-      expect(response.xml).to eq("base64xmlcontent")
-      expect(response.folio).to eq(12345)
-    end
-
-    it "finds a document by token with cedible value" do
-      token = "test-token-123"
-      response_data = {
-        cedible: "base64cediblecontent",
-        folio: 12345
-      }
-
-      expect(client).to receive(:get).with("/v2/dte/document/#{token}/cedible").and_return(response_data)
-
-      response = documents.find_by_token(token: token, value: "cedible")
-      expect(response).to be_a(Openfactura::DocumentQueryResponse)
-      expect(response.token).to eq(token)
-      expect(response.query_type).to eq("cedible")
-      expect(response.cedible).to eq("base64cediblecontent")
-      expect(response.folio).to eq(12345)
+      expect(documents.find_by_token(token: token, value: "xml").xml).to eq("base64xmlcontent")
+      expect(documents.find_by_token(token: token, value: "cedible").cedible).to eq("base64cediblecontent")
     end
 
     it "raises ArgumentError for invalid value" do
-      token = "test-token-123"
       expect do
         documents.find_by_token(token: token, value: "invalid")
       end.to raise_error(ArgumentError, /value must be one of/)
@@ -542,43 +435,16 @@ RSpec.describe Openfactura::DSL::Documents do
       end.to raise_error(ArgumentError, "token is required")
     end
 
-    # Real Client + WebMock: asserts the path that actually travels, so a token can't escape its
-    # path segment and the escaping isn't undone or doubled by HTTParty.
+    # Asserts the path that actually travels, so a token can't escape its path segment and the
+    # escaping isn't undone or doubled by HTTParty.
     it "escapes the token so it stays inside its path segment" do
-      real_client = Openfactura::Client.new(api_key: "test-api-key", environment: :sandbox)
-      request = stub_request(:get, "#{real_client.base_url}/v2/dte/document/abc%2Fstatus%3Fx%3D1%23y/json")
+      request = stub_request(:get, "#{client.base_url}/v2/dte/document/abc%2Fstatus%3Fx%3D1%23y/json")
         .to_return(status: 200, body: { folio: 1 }.to_json, headers: { "Content-Type" => "application/json" })
 
-      response = described_class.new(real_client).find_by_token(token: "abc/status?x=1#y", value: "json")
+      response = documents.find_by_token(token: "abc/status?x=1#y", value: "json")
 
       expect(request).to have_been_requested
       expect(response.token).to eq("abc/status?x=1#y")
-    end
-
-    # Regresión de #47, con el Client real: los bodies tienen la forma que devolvió el sandbox.
-    context "with the response shapes the API actually returns" do
-      let(:real_client) { Openfactura::Client.new(api_key: "test-api-key", environment: :sandbox) }
-      let(:token) { "dummy-token" }
-
-      def stub_query(value, body)
-        stub_request(:get, "#{real_client.base_url}/v2/dte/document/#{token}/#{value}")
-          .to_return(status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" })
-      end
-
-      it "returns the folio of a json query" do
-        stub_query("json", { json: { Encabezado: { IdDoc: { TipoDTE: "33", Folio: "4321" } } }, token: token })
-
-        response = described_class.new(real_client).find_by_token(token: token, value: "json")
-
-        expect(response.folio).to eq(4321)
-        expect(response.document.type).to eq(33)
-      end
-
-      it "returns the plain status of a status query" do
-        stub_query("status", { estado: "Aceptado", token: token })
-
-        expect(described_class.new(real_client).find_by_token(token: token, value: "status").status).to eq("Aceptado")
-      end
     end
   end
 end
