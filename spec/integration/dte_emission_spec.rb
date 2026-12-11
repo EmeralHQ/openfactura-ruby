@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "openfactura/sandbox_companies"
 require "fileutils"
 
 RSpec.describe "Open Factura API Integration", :integration do

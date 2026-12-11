@@ -714,19 +714,18 @@ For development and testing, Open Factura provides two sandbox companies:
 - **RUT**: `76430498-5`
 - **Razón Social**: `HOSTY SPA`
 
-You can access this data programmatically:
+To point the gem at the sandbox, configure one of these keys with `environment: :sandbox`:
 
 ```ruby
-require 'openfactura/sandbox_companies'
-
-# Get Haulmer data
-haulmer = Openfactura::SandboxCompanies[:haulmer]
-puts haulmer[:apikey]
-puts haulmer[:issuer][:rut]
-
-# Get Hosty data
-hosty = Openfactura::SandboxCompanies[:hosty]
+Openfactura.configure do |config|
+  config.api_key = ENV.fetch("OPENFACTURA_API_KEY") # e.g. the Haulmer demo key above
+  config.environment = :sandbox
+end
 ```
+
+These are the demo keys Open Factura publishes in its own documentation, not secrets. The gem does
+not ship them: `Openfactura::SandboxCompanies` now lives with the integration specs, in
+`spec/fixtures/`.
 
 ## Valid DTE Types
 
