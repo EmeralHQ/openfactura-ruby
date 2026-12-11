@@ -17,6 +17,8 @@ consumidores fuera de nuestro control y romperla cuesta un release.
 - Un archivo / un ejemplo: `bundle exec rspec spec/path/to/file_spec.rb` · `...:42`
 - Tests de integración (sandbox real): `RUN_INTEGRATION=1 bundle exec rspec spec/integration` — fuera
   de la suite por defecto (`spec_helper` los excluye), requieren credenciales
+- Suite con las dependencias runtime en el mínimo del gemspec: `BUNDLE_GEMFILE=Gemfile.minimum bundle install`
+  y luego `BUNDLE_GEMFILE=Gemfile.minimum bundle exec rspec`. Si subes o bajas un piso en el gemspec, córrela
 - Lint: `bundle exec rubocop` (`-a` para autocorregir)
 - Build del gem: `bundle exec rake build`
 - Instalar local: `bundle exec rake install`

@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions CI (`.github/workflows/ci.yml`): RSpec on Ruby 3.3, 3.4 and 4.0, RuboCop, and a
   gem build that installs and loads the packaged `.gem` with runtime dependencies only. It also runs
   weekly on `main`, so a dependency release that breaks the suite shows up without a PR
+- CI job `Test (minimum dependencies)`: runs the suite on Ruby 3.3 with every runtime dependency at
+  the lowest version the gemspec allows (httparty 0.24.3, dry-configurable 1.0.0, zeitwerk 2.6.0,
+  base64 0.2.0 today). `Gemfile.minimum` reads the floors from the gemspec, so a floor set too low
+  fails CI instead of a consumer's app. Development-only change
 - Dependabot for `github-actions` and `bundler`
 - Test coverage measurement with SimpleCov and a 97% line-coverage gate enforced on CI. Line
   coverage raised from ~89% to ~98.5%, mainly across the HTTP client's error paths (429/500/timeout,

@@ -2,6 +2,7 @@
 # Este gem soporta Ruby >= 3.3: fijar el lockfile obliga a todas las versiones a
 # una misma resolución y rompe la matriz de CI. Cada Ruby resuelve la suya.
 /Gemfile.lock
+/Gemfile.minimum.lock
 /.yardoc
 /_yardoc/
 /coverage/

@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+# The development Gemfile, with every runtime dependency pinned to the lowest version the gemspec
+# allows. CI runs the suite with it (BUNDLE_GEMFILE=Gemfile.minimum) so a floor that is too low
+# fails here and not in a consumer's app. The floors are read from the gemspec, so raising one
+# there is tested without touching this file.
+#
+#   BUNDLE_GEMFILE=Gemfile.minimum bundle install && BUNDLE_GEMFILE=Gemfile.minimum bundle exec rspec
+
+eval_gemfile File.expand_path("Gemfile", __dir__)
+
+Bundler.load_gemspec(File.expand_path("openfactura.gemspec", __dir__)).runtime_dependencies.each do |dep|
+  # The lowest version the requirement accepts is its highest lower bound: for
+  # `"~> 0.24", ">= 0.24.3"` that is 0.24.3.
+  floor = dep.requirement.requirements.filter_map { |op, version| version if [">=", "~>", "="].include?(op) }.max
+  gem dep.name, "= #{floor}"
+end
