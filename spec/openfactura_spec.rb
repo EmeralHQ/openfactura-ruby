@@ -89,6 +89,21 @@ RSpec.describe Openfactura do
       expect(described_class.client.api_key).to eq("key-two")
     end
 
+    # `Openfactura.config` devuelve Config, así que `config.x = …` fuera de `configure` es una vía
+    # natural de escribirlo. Antes no reseteaba el cliente y el cambio se ignoraba en silencio.
+    it "picks up a setting changed outside configure, through Openfactura.config" do
+      described_class.configure { |config| config.api_key = "key-one" }
+      expect(described_class.client.api_key).to eq("key-one")
+
+      described_class.config.api_key = "key-two"
+      described_class.config.environment = :production
+
+      expect(described_class.client.api_key).to eq("key-two")
+      expect(described_class.client.base_url).to eq(Openfactura::Config::PRODUCTION_URL)
+    ensure
+      described_class.config.environment = :sandbox
+    end
+
     it "defers validation until the client is actually built" do
       described_class.configure { |config| config.api_key = nil }
 
