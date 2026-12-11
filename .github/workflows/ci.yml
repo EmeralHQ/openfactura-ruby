@@ -41,6 +41,22 @@ jobs:
       # sandbox real y necesitan credenciales. La red va mockeada con WebMock.
       - run: bundle exec rspec
 
+  # El job de arriba resuelve siempre lo más nuevo, así que un piso del gemspec demasiado bajo no lo
+  # ve nadie hasta que un consumidor queda con esa versión. Acá cada dependencia runtime va fijada al
+  # mínimo que acepta el gemspec (Gemfile.minimum los lee de ahí), en el Ruby mínimo.
+  test-minimum:
+    name: Test (minimum dependencies)
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: Gemfile.minimum
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec rspec
+
   lint:
     name: RuboCop
     runs-on: ubuntu-latest
