@@ -249,6 +249,7 @@ module Openfactura
 
     class Dte
       VALID_DTE_TYPES: Array[Integer]
+      NOTE_TYPES: Array[Integer]
       MIN_EMISSION_DATE: Date
       MAX_EMISSION_DATE: Date
 
@@ -263,6 +264,7 @@ module Openfactura
       attr_accessor items: Array[DteItem]
       attr_accessor totals: Totals
       attr_accessor issuer: Issuer?
+      attr_accessor references: Array[Reference]
 
       def initialize: (?attributes attributes) -> void
       def type=: (Integer value) -> Integer
@@ -297,6 +299,29 @@ module Openfactura
       attr_accessor commune: String?
       attr_accessor sii_branch_code: (String | Integer)?
       attr_accessor phone: String?
+
+      def initialize: (?attributes attributes) -> void
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+
+    class Reference
+      VOID: Integer
+      CORRECT_TEXT: Integer
+      CORRECT_AMOUNTS: Integer
+      CODES: Array[Integer]
+      REASON_MAX_LENGTH: Integer
+      REQUIRED_FIELDS: Array[Symbol]
+
+      attr_accessor line_number: (Integer | String)?
+      # TpoDocRef: an SII document code (33, 801...), sent as text
+      attr_accessor document_type: (Integer | String)?
+      attr_accessor folio: (Integer | String)?
+      # FchRef, YYYY-MM-DD
+      attr_accessor date: (String | Date)?
+      # CodRef: VOID, CORRECT_TEXT or CORRECT_AMOUNTS
+      attr_accessor code: (Integer | String)?
+      attr_accessor reason: String?
 
       def initialize: (?attributes attributes) -> void
       def to_api_hash: () -> api_hash

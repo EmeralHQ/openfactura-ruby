@@ -325,7 +325,10 @@ La tabla de campos no aparece en la doc de emisión, pero los ejemplos oficiales
 | `TpoDocRef` | string | Tipo del documento referenciado (ej.: `"33"`). |
 | `FolioRef` | string | Folio del documento referenciado. |
 | `FchRef` | string | Fecha del documento referenciado, `AAAA-MM-DD`. |
-| `CodRef` | string | Código de referencia SII (ej.: `"3"` en los ejemplos de NC/ND). |
+| `CodRef` | string | Código de referencia SII (ej.: `"3"` en los ejemplos de NC/ND). El sandbox acepta también un int, sin WARNING de XSD (verificado 2026-12-11). |
+| `RazonRef` | string | Opcional, razón de la referencia (SII: ALFA 90). No aparece en los ejemplos; el sandbox la acepta. |
+
+Sin `Referencia`, una NC 61 se rechaza con `OF-10.1` y `details: [{ "field": "Referencia", "issue": "Debe tener datos referencia" }]` (verificado en sandbox 2026-12-11). `FolioRef` debe existir: un folio inexistente da `OF-10.1` "No existe documento referenciado: <folio> con fecha : <fecha>".
 
 ```json
 "Referencia": [

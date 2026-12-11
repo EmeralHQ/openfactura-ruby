@@ -320,6 +320,33 @@ RSpec.describe "Open Factura API Integration", :integration do
       end
     end
 
+    it "emits a credit note that corrects the amounts of an emitted invoice" do
+      issuer = Openfactura.organizations.current_as_issuer
+      emission_date = Date.today.strftime("%Y-%m-%d")
+
+      invoice = Openfactura.documents.emit(
+        dte: build(:dte, type: 33, emission_date: emission_date),
+        issuer: issuer,
+        response: ["FOLIO"],
+      )
+      expect(invoice.folio).to be_a(Integer)
+
+      credit_note = build(
+        :dte,
+        type: 61,
+        emission_date: emission_date,
+        items: [build(:dte_item, price: 1000, amount: 1000)],
+        totals: build(:totals, net_amount: 1000, tax_amount: 190, total_amount: 1190),
+        references: [
+          build(:reference, document_type: 33, folio: invoice.folio, date: emission_date, reason: "Corrige precio"),
+        ],
+      )
+      response = Openfactura.documents.emit(dte: credit_note, issuer: issuer, response: ["FOLIO"])
+
+      expect(response.token).to be_a(String)
+      expect(response.folio).to be_a(Integer)
+    end
+
     it "raises DocumentError with invalid DTE data" do
       # Configure
       Openfactura::SandboxCompanies.configure_with(:haulmer, environment: :sandbox)

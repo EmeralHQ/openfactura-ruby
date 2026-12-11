@@ -23,7 +23,13 @@ RSpec.describe "FactoryBot factories" do
   it "builds valid totals" do
     totals = build(:totals)
     expect(totals).to be_a(Openfactura::DSL::Totals)
-    expect { totals.to_api_hash }.not_to raise_error
+    expect(totals.to_api_hash).to include(MntNeto: 2000, IVA: 380, MntTotal: 2380, TasaIVA: "19")
+  end
+
+  it "builds a valid reference" do
+    reference = build(:reference)
+    expect(reference).to be_a(Openfactura::DSL::Reference)
+    expect { reference.to_api_hash }.not_to raise_error
   end
 
   it "builds a dte that assembles into the API envelope" do

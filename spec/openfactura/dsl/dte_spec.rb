@@ -278,6 +278,63 @@ RSpec.describe Openfactura::DSL::Dte do
       expect(api_hash[:Encabezado][:IdDoc][:TpoTranVenta]).to eq("2")
       expect(api_hash[:Encabezado][:IdDoc][:FmaPago]).to eq("3")
     end
+
+    context "with references" do
+      it "adds Referencia after Detalle for a credit note that voids an invoice" do
+        dte = build(:dte, type: 61, references: [
+          { line_number: 1, document_type: 33, folio: 211_356, date: "2026-12-11", code: 1, reason: "Anula factura" },
+        ])
+
+        api_hash = dte.to_api_hash
+
+        expect(api_hash.keys).to eq([:Encabezado, :Detalle, :Referencia])
+        expect(api_hash[:Referencia]).to eq([
+          { NroLinRef: 1, TpoDocRef: "33", FolioRef: "211356", FchRef: "2026-12-11", CodRef: 1, RazonRef: "Anula factura" },
+        ])
+      end
+
+      it "keeps a reference without a code on a document that is not a note" do
+        dte = build(:dte, type: 33, references: [build(:reference, document_type: 801, folio: "OC-334", code: nil)])
+
+        expect(dte.to_api_hash[:Referencia]).to eq([
+          { NroLinRef: 1, TpoDocRef: "801", FolioRef: "OC-334", FchRef: "2026-02-10" },
+        ])
+      end
+
+      it "omits Referencia when there are none" do
+        expect(build(:dte).to_api_hash).not_to have_key(:Referencia)
+      end
+
+      it "raises ValidationError when a reference is invalid" do
+        dte = build(:dte, type: 56, references: [build(:reference, folio: nil)])
+
+        expect { dte.to_api_hash }.to raise_error(Openfactura::ValidationError, /folio \(FolioRef\)/)
+      end
+    end
+
+    context "with a credit or debit note" do
+      [56, 61, 111, 112].each do |type|
+        it "raises ValidationError when a type #{type} note has no reference" do
+          expect { build(:dte, type: type).to_api_hash }.to raise_error(Openfactura::ValidationError) { |error|
+            expect(error.message).to include("type #{type}", "Referencia")
+            expect(error.errors).to eq(references: [:missing])
+          }
+        end
+      end
+
+      it "raises ValidationError when a reference of a note has no code (CodRef)" do
+        dte = build(:dte, type: 61, references: [build(:reference), build(:reference, line_number: 2, code: nil)])
+
+        expect { dte.to_api_hash }.to raise_error(Openfactura::ValidationError) { |error|
+          expect(error.message).to include("code (CodRef)")
+          expect(error.errors).to eq(references: [:code])
+        }
+      end
+
+      it "does not require references from an invoice" do
+        expect { build(:dte, type: 33).to_api_hash }.not_to raise_error
+      end
+    end
   end
 
   describe "#type=" do
