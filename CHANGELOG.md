@@ -60,6 +60,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   should pass `max_retries: 0`, or attempts multiply (#14)
 
 ### Changed
+- The `DSL::Documents` and `DSL::Organizations` specs drive the real `Client` through WebMock instead
+  of an `instance_double(Client)`. They now assert the JSON body, headers and query that actually
+  travel, and answer with bodies shaped like the API's, parsed with String keys. With the double,
+  a header that never left, a body sent as a form or a dropped query left the suite green. The 400
+  spec also asserts `status_code` and `response_body`, the regression of #8. Development-only
+  change (#21)
+- The README and the `@return` of `organizations.documents` now say it returns the API's JSON with
+  String keys (`result["documentos"]`). They showed Symbol keys, which only the old spec double
+  returned; the method itself is unchanged (#21)
 - **`DocumentQueryResponse#has_document?` is now `#document?` and `DocumentError#has_details?` is
   now `#details?`. Breaking.** Idiomatic Ruby predicate names; the old names are gone, with no
   deprecated alias. **Migration**: rename the calls. Code that checks

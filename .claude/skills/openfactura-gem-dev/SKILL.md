@@ -169,7 +169,7 @@ El código, nombres de métodos y docs del gem van en **inglés**; las claves de
 - Correr: `bundle exec rspec` (unit) — WebMock bloquea red salvo tests con tag `:integration`.
 - Integración real contra sandbox: specs tagged `:integration` (`spec/integration/`), usan `Openfactura::SandboxCompanies.configure_with(:haulmer, environment: :sandbox)` y hacen skip si la API no responde. `SandboxCompanies` vive en `spec/fixtures/sandbox_companies.rb` (no se publica con el gem, #19) y lee las keys de `spec/fixtures/sandbox_companies.yml`. Son las keys demo públicas de Haulmer; no agregues credenciales bajo `lib/`.
 - Cada clase nueva lleva spec unitario espejo en `spec/openfactura/...` (mismo path). FactoryBot está configurado; fixtures en `spec/fixtures/`.
-- Para stubs HTTP usar WebMock contra `https://dev-api.haulmer.com`.
+- Para stubs HTTP usar WebMock contra `https://dev-api.haulmer.com`. Los specs de DSL usan el `Client` real, no `instance_double(Client)`: un doble acepta cualquier body y devuelve hashes con claves Symbol que la API nunca manda, y así escondió los bugs de #21. Los bodies de respuesta van con la forma real de la API (ver `openfactura-api/references/`).
 - Cobertura: SimpleCov, piso 97% de líneas (gate solo en CI). Código nuevo llega con sus tests; no bajar el piso.
 - Lint: RuboCop (rubocop-shopify). Ruby >= 3.3. Dependencias runtime: httparty, dry-configurable, zeitwerk.
 

@@ -29,7 +29,7 @@ module Openfactura
       end
 
       # Get organization authorized documents with available folios
-      # @return [Hash] Hash with rut and documentos array containing DTE types and available folios
+      # @return [Hash] The API's JSON as is, with String keys: "rut" and a "documentos" array with each DTE type and its available folios
       def documents
         response = @client.get("/v2/dte/organization/document")
         response
