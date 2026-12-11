@@ -160,6 +160,8 @@ Los endpoints de la API pueden retornar errores con un código propio con prefij
 | 429 | `OF-429` | `POST /v2/dte/registry/sync-rcv` | Rate limit por (contribuyente, tipo de registro) excedido; la solicitud **no se encola**. | Backoff respetando `retry_after` (segundos); persistir `ends_at` (fin de la ventana de bloqueo); no asumir `rate_limit` estático; reintentos separados para `purchase` y `sales`. |
 | 400 | `OF-10` | `POST /v2/dte/registry/sync-rcv` | Parámetros inválidos: `periodo` fuera de rango (máximo: período actual + 2 meses, formato `YYYYMM`) o `registro` distinto de `purchase`/`sales`; la solicitud **no se encola**. | Validar `periodo` y `registro` localmente antes de enviar (idealmente en la UI si hay selección manual). |
 
+**Subcódigos no documentados (verificado en sandbox 2026-12-11):** la emisión también devuelve códigos con sufijo, como `OF-10.1` ("Validación de Campos", p. ej. `Referencia: Debe tener datos referencia` o `FolioRef: No existe documento referenciado`), mientras que otros errores de campos del mismo endpoint llegan como `OF-10` sin sufijo. La doc no lista los subcódigos; tratarlos como su código base. El gem conserva el código literal en `DocumentError#code`, expone la base en `DocumentError#base_code` y describe el subcódigo por su base en `error_description`.
+
 ### 8.3 Resumen de campos de error
 
 | Campo | Dónde aparece | Significado |
