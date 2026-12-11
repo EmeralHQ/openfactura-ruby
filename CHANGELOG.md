@@ -102,7 +102,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is read only by the facade, and a client never reads it after construction. Its public accessors
   are unchanged, plus a new `Config.to_client_options`. `Config::ENVIRONMENT_URLS` is now the
   single environment → base URL lookup table shared with `Client`
-- Expanded `CLAUDE.md` with testing, RuboCop, backward-compatibility and secret-handling rules
+- Expanded `CLAUDE.md` with testing, RuboCop, backward-compatibility and secret-handling rules. It
+  no longer claims the gem is already on RubyGems: the first public release is `0.2.0`
 - Integration specs no longer run in the default `bundle exec rspec` suite. They hit the real
   sandbox and need credentials; opt in with `RUN_INTEGRATION=1` or `--tag integration`
 - RuboCop now follows the Shopify Ruby style guide (`rubocop-shopify`) instead of Omakase Rails

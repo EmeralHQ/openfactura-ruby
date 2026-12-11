@@ -8,8 +8,9 @@ SDK Ruby con DSL en inglés para la API OpenFactura (Haulmer) de facturación el
 principal: emisión de DTEs, consulta de documentos y datos de organización. Ruby >= 3.3.
 
 Consumidor típico: una app Rails que emite facturas (tipo 33) y consulta su estado/PDF/XML —
-`EmeralHQ/Emeral-next` lo usa en `Billings::`. **Es un gem público en RubyGems**: la API pública tiene
-consumidores fuera de nuestro control y romperla cuesta un release.
+`EmeralHQ/Emeral-next` lo usa en `Billings::`. **Se publica en RubyGems desde `0.2.0`, su primer release
+público** (#23): antes de eso no había versión publicada ni consumidores externos. Desde que sale, la API
+pública tiene consumidores fuera de nuestro control y romperla cuesta un release.
 
 ## Comandos
 
@@ -24,8 +25,8 @@ consumidores fuera de nuestro control y romperla cuesta un release.
 - Instalar local: `bundle exec rake install`
 - Publicar: `bundle exec rake release` — **irreversible**, ver skill `release`
 
-Los tres que corre la CI en cada PR son `rspec`, `rubocop` y `rake build`. Si pasan localmente, el PR
-sale verde.
+La CI corre en cada PR `rspec` (en Ruby 3.3, 3.4 y 4.0, y otra vez con `Gemfile.minimum`), `rubocop` y
+`rake build`. Si pasan localmente, el PR sale verde.
 
 ## Skills del proyecto (usarlos — son la fuente de verdad)
 
@@ -52,6 +53,7 @@ Ver [.claude/README.md](.claude/README.md) para los criterios de diseño de la c
 - Comillas dobles (`Style/StringLiterals`), `snake_case` para métodos y archivos, `CamelCase` para clases.
 - Constantes en ALL_CAPS; sin números mágicos (los códigos SII van a una constante con nombre).
 - Al agregar campos/endpoints: actualizar README (uso + glosario English↔Spanish), CHANGELOG.md y la referencia correspondiente en `.claude/skills/openfactura-api/references/`.
+- Todo método público lleva su firma en `sig/openfactura.rbs`: `spec/signatures_spec.rb` falla si falta una o si queda una firma sin método.
 
 ## Ramas y versionado
 
@@ -64,6 +66,9 @@ El gem está en `0.x`: un breaking change es **minor**, no major. Desde `1.0.0`,
 ## Testing
 
 - RSpec + WebMock (la red está bloqueada en los unitarios: toda llamada HTTP va mockeada).
+- Los specs de DSL usan el `Client` real con WebMock, no `instance_double(Client)`, y responden con
+  bodies de la forma real de la API (claves String). Un doble del cliente acepta cualquier body y escondió
+  los bugs de #21.
 - FactoryBot para datos de prueba; factories en `spec/factories/` (`receiver`, `issuer`, `dte_item`,
   `totals`, `dte`). Construyen con `build(:x)` (son POROs, no AR) y aceptan overrides: `build(:dte, type: 61)`.
 - Todo campo o endpoint nuevo llega con specs: el happy path del `to_api_hash` **y** el
