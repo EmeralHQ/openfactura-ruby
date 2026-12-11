@@ -1,8 +1,28 @@
-# Type definitions for Openfactura gem
+# Type definitions for the Openfactura gem: the public API only. Private methods and internal
+# constants (ErrorPayload, the DSL validation mixins) are left out on purpose.
 # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+#
+# Values that come straight from the API (JSON bodies, Organization fields) stay `untyped`: their
+# shape is the API's, not the gem's.
 
 module Openfactura
   VERSION: String
+
+  # Constructor input for the DSL and resource classes: Symbol or String keys.
+  type attributes = Hash[Symbol | String, untyped]
+
+  # A DSL amount: a Numeric or a numeric String, validated when converted to the API hash.
+  type amount = Numeric | String
+
+  # Hash with the API's Spanish/SII keys, as produced by `to_api_hash`.
+  type api_hash = Hash[Symbol, untyped]
+
+  def self.configure: () ?{ (singleton(Config)) -> void } -> void
+  def self.config: () -> singleton(Config)
+  def self.client: () -> Client
+  def self.documents: () -> DSL::Documents
+  def self.organizations: () -> DSL::Organizations
+  def self.reset!: () -> void
 
   class Config
     PRODUCTION_URL: String
@@ -11,10 +31,10 @@ module Openfactura
 
     def self.api_key: () -> String?
     def self.api_key=: (String?) -> String?
-    def self.environment: () -> Symbol
-    def self.environment=: (Symbol) -> Symbol
-    def self.timeout: () -> Integer
-    def self.timeout=: (Integer) -> Integer
+    def self.environment: () -> (Symbol | String)
+    def self.environment=: (Symbol | String) -> (Symbol | String)
+    def self.timeout: () -> (Integer | Float)
+    def self.timeout=: (Integer | Float) -> (Integer | Float)
     def self.logger: () -> untyped
     def self.logger=: (untyped) -> untyped
     def self.api_base_url: () -> String?
@@ -44,7 +64,7 @@ module Openfactura
     attr_reader organizations: DSL::Organizations
 
     def initialize: (
-      api_key: String,
+      api_key: String?,
       ?environment: (Symbol | String)?,
       ?timeout: (Integer | Float)?,
       ?logger: untyped,
@@ -52,14 +72,269 @@ module Openfactura
       ?max_retries: Integer?
     ) -> void
 
+    # Parsed JSON body (usually a Hash), or the raw body when it is not JSON.
     def get: (String path, ?Hash[Symbol, untyped] options) -> untyped
     def post: (String path, ?Hash[Symbol, untyped] options) -> untyped
+    def inspect: () -> String
   end
 
-  def self.configure: () { (Config) -> void } -> void
-  def self.config: () -> Config
-  def self.client: () -> Client
-  def self.documents: () -> DSL::Documents
-  def self.organizations: () -> DSL::Organizations
-  def self.reset!: () -> void
+  # Errors
+
+  class Error < StandardError
+  end
+
+  class ValidationError < Error
+    attr_reader errors: Hash[Symbol, untyped]
+
+    def initialize: (String message, ?errors: Hash[Symbol, untyped]) -> void
+  end
+
+  class ApiError < Error
+    attr_reader status_code: Integer?
+    attr_reader response_body: untyped
+
+    def initialize: (String message, ?status_code: Integer?, ?response_body: untyped) -> void
+  end
+
+  class AuthenticationError < ApiError
+    def initialize: (?String message) -> void
+  end
+
+  class NotFoundError < ApiError
+    def initialize: (?String message) -> void
+  end
+
+  class RateLimitError < ApiError
+    def initialize: (?String message) -> void
+  end
+
+  class ServerError < ApiError
+    def initialize: (?String message) -> void
+  end
+
+  # An OF-xx business error from DTE emission.
+  class DocumentError < Error
+    ERROR_CODES: Hash[String, String]
+
+    attr_reader code: String?
+    attr_reader details: Array[Hash[untyped, untyped]]
+    # The token of the DTE already emitted, on OF-06; nil otherwise.
+    attr_reader token: String?
+
+    def self.error_description: (String? code) -> String
+
+    def initialize: (?Hash[untyped, untyped] attributes) -> void
+    def message: () -> String
+    def error_description: () -> String
+    def details_for_field: (String | Symbol field_name) -> Array[Hash[untyped, untyped]]
+    def details?: () -> bool
+    def error_fields: () -> Array[untyped]
+    def to_h: () -> Hash[Symbol, untyped]
+  end
+
+  # Resources: responses from the API
+
+  # Answer to DSL::Documents#emit.
+  class DocumentResponse
+    attr_accessor token: String?
+    attr_accessor folio: Integer?
+    attr_accessor resolution: untyped
+    attr_accessor xml: String?
+    attr_accessor pdf: String?
+    attr_accessor stamp: String?
+    attr_accessor logo: String?
+    attr_accessor warning: untyped
+    attr_accessor idempotency_key: String?
+
+    def initialize: (?attributes attributes) -> void
+    def to_h: () -> Hash[Symbol, untyped]
+    def success?: () -> bool
+    def decode_xml: () -> String?
+    def decode_pdf: () -> String?
+    def decode_stamp: () -> String?
+    def decode_timbre: () -> String?
+    def decode_logo: () -> String?
+  end
+
+  # Answer to DSL::Documents#find_by_token.
+  class DocumentQueryResponse
+    attr_accessor token: String
+    attr_accessor query_type: String
+    attr_accessor document: Document?
+    attr_accessor status: String?
+    attr_accessor pdf: String?
+    attr_accessor xml: String?
+    attr_accessor cedible: String?
+    attr_accessor folio: Integer?
+
+    def initialize: (token: String, query_type: String | Symbol, response_data: untyped) -> void
+    def content: () -> (Document | String | nil)
+    def document?: () -> bool
+    def decode_pdf: () -> String?
+    def decode_xml: () -> String?
+    def decode_cedible: () -> String?
+    def to_h: () -> Hash[Symbol, untyped]
+  end
+
+  # A queried DTE, as mapped from a find_by_token "json" or "status" answer.
+  class Document
+    attr_accessor id: untyped
+    attr_accessor dte_id: String?
+    attr_accessor type: Integer?
+    attr_accessor status: String?
+    attr_accessor folio: Integer?
+    attr_accessor issuer_rut: String?
+    attr_accessor receiver_rut: String?
+    attr_accessor amount: Integer?
+    attr_accessor tax_amount: Integer?
+    attr_accessor created_at: String?
+    attr_accessor updated_at: String?
+
+    def initialize: (?Hash[Symbol, untyped] attributes) -> void
+    def to_h: () -> Hash[Symbol, untyped]
+  end
+
+  # Answer to DSL::Organizations#current. Field names follow the API's.
+  class Organization
+    attr_accessor rut: untyped
+    attr_accessor razon_social: untyped
+    attr_accessor email: untyped
+    attr_accessor telefono: untyped
+    attr_accessor direccion: untyped
+    attr_accessor cdg_sii_sucur: untyped
+    attr_accessor glosa_descriptiva: untyped
+    attr_accessor direccion_regional: untyped
+    attr_accessor resolucion: untyped
+    attr_accessor nombre_fantasia: untyped
+    attr_accessor web: untyped
+    attr_accessor sucursales: untyped
+    attr_accessor actividades: Array[Hash[untyped, untyped]]
+    attr_accessor comuna: untyped
+    attr_accessor ciudad: untyped
+
+    def initialize: (?attributes attributes) -> void
+    def to_h: () -> Hash[Symbol, untyped]
+    def to_issuer_h: () -> Hash[Symbol, untyped]
+    def primary_activity: () -> Hash[untyped, untyped]?
+    def to_json: (*untyped) -> String
+  end
+
+  module DSL
+    class Documents
+      def initialize: (Client client) -> void
+
+      def emit: (
+        dte: Dte,
+        issuer: Issuer,
+        ?response: Array[String],
+        ?custom: Hash[Symbol | String, untyped]?,
+        ?iva_exceptional: Array[String]?,
+        ?send_email: Hash[Symbol | String, untyped]?,
+        ?idempotency_key: String?
+      ) -> DocumentResponse
+
+      # value: "json", "status", "pdf", "xml" or "cedible"
+      def find_by_token: (token: String, ?value: String | Symbol) -> DocumentQueryResponse
+    end
+
+    class Organizations
+      def initialize: (Client client) -> void
+      def current: (?extra_fields: untyped) -> Organization
+      def current_as_issuer: (?extra_fields: untyped) -> Issuer
+      # The API's raw answer.
+      def documents: () -> untyped
+    end
+
+    # Document classes: built from attributes, validated and converted by #to_api_hash.
+
+    class Dte
+      VALID_DTE_TYPES: Array[Integer]
+      MIN_EMISSION_DATE: Date
+      MAX_EMISSION_DATE: Date
+
+      attr_reader type: Integer
+      # YYYY-MM-DD
+      attr_reader emission_date: String
+      attr_accessor folio: Integer
+      attr_accessor purchase_transaction_type: untyped
+      attr_accessor sale_transaction_type: untyped
+      attr_accessor payment_form: untyped
+      attr_accessor receiver: Receiver
+      attr_accessor items: Array[DteItem]
+      attr_accessor totals: Totals
+      attr_accessor issuer: Issuer?
+
+      def initialize: (?attributes attributes) -> void
+      def type=: (Integer value) -> Integer
+      def emission_date=: (String | Date value) -> String
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+
+    class Receiver
+      REQUIRED_FIELDS: Array[Symbol]
+
+      attr_accessor rut: String?
+      attr_accessor business_name: String?
+      attr_accessor business_activity: String?
+      attr_accessor contact: String?
+      attr_accessor address: String?
+      attr_accessor commune: String?
+
+      def initialize: (?attributes attributes) -> void
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+
+    class Issuer
+      REQUIRED_FIELDS: Array[Symbol]
+
+      attr_accessor rut: String?
+      attr_accessor business_name: String?
+      attr_accessor business_activity: String?
+      attr_accessor economic_activity_code: (String | Integer)?
+      attr_accessor address: String?
+      attr_accessor commune: String?
+      attr_accessor sii_branch_code: (String | Integer)?
+      attr_accessor phone: String?
+
+      def initialize: (?attributes attributes) -> void
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+
+    class DteItem
+      REQUIRED_FIELDS: Array[Symbol]
+      AMOUNT_FIELDS: Hash[Symbol, String]
+
+      attr_accessor line_number: (Integer | String)?
+      attr_accessor name: String?
+      attr_accessor quantity: amount?
+      attr_accessor price: amount?
+      attr_accessor amount: amount?
+      attr_accessor description: String?
+      attr_accessor exempt: bool?
+
+      def initialize: (?attributes attributes) -> void
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+
+    class Totals
+      REQUIRED_FIELDS: Array[Symbol]
+      AMOUNT_FIELDS: Hash[Symbol, String]
+
+      attr_accessor total_amount: amount?
+      attr_accessor net_amount: amount?
+      attr_accessor tax_amount: amount?
+      attr_accessor exempt_amount: amount?
+      attr_accessor tax_rate: amount?
+      attr_accessor period_amount: amount?
+      attr_accessor amount_to_pay: amount?
+
+      def initialize: (?attributes attributes) -> void
+      def to_api_hash: () -> api_hash
+      def to_h: () -> api_hash
+    end
+  end
 end
