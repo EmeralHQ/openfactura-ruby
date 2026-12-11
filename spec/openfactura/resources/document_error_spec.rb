@@ -151,7 +151,7 @@ RSpec.describe Openfactura::DocumentError do
     end
   end
 
-  describe "#has_details?" do
+  describe "#details?" do
     it "returns true when details are present" do
       error = described_class.new(
         code: "OF-01",
@@ -159,19 +159,19 @@ RSpec.describe Openfactura::DocumentError do
         details: [{ field: "test", issue: "error" }]
       )
 
-      expect(error.has_details?).to be true
+      expect(error.details?).to be true
     end
 
     it "returns false when details are empty" do
       error = described_class.new(code: "OF-01", message: "Test", details: [])
 
-      expect(error.has_details?).to be false
+      expect(error.details?).to be false
     end
 
     it "returns false when details are nil" do
       error = described_class.new(code: "OF-01", message: "Test")
 
-      expect(error.has_details?).to be false
+      expect(error.details?).to be false
     end
   end
 

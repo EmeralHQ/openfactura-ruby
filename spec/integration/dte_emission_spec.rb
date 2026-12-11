@@ -238,7 +238,7 @@ RSpec.describe "Open Factura API Integration", :integration do
       expect(query_response).to be_a(Openfactura::DocumentQueryResponse)
       expect(query_response.token).to eq(response.token)
       expect(query_response.query_type).to eq("json")
-      expect(query_response.has_document?).to be true
+      expect(query_response.document?).to be true
       expect(query_response.document).to be_a(Openfactura::Document)
       # Document uses dte_id for the token
       expect(query_response.document.dte_id).to eq(response.token)
@@ -308,7 +308,7 @@ RSpec.describe "Open Factura API Integration", :integration do
         # If it's a DocumentError, verify the code
         if error.is_a?(Openfactura::DocumentError)
           expect(error.code).to eq("OF-06")
-          expect(error.has_details?).to be true
+          expect(error.details?).to be true
         else
           # If it's an ApiError, verify it mentions OF-06
           expect(error.message).to include("OF-06")
@@ -372,7 +372,7 @@ RSpec.describe "Open Factura API Integration", :integration do
           expect(error.error_description).to be_a(String)
 
           # May have details
-          if error.has_details?
+          if error.details?
             expect(error.error_fields).to be_an(Array)
           end
         end

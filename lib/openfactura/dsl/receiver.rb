@@ -39,7 +39,7 @@ module Openfactura
           Contacto: @contact,
           DirRecep: @address,
           CmnaRecep: @commune
-        }
+        }.compact
       end
 
       # Alias for to_api_hash for compatibility

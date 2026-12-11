@@ -109,26 +109,6 @@ RSpec.describe Openfactura::Client do
     end
   end
 
-  describe "#put" do
-    it "makes a PUT request" do
-      stub_request(:put, "#{base_url}/v1/test")
-        .to_return(status: 200, body: '{"ok": true}', headers: { "Content-Type" => "application/json" })
-
-      response = client.put("/v1/test")
-      expect(response["ok"] || response[:ok]).to be true
-    end
-  end
-
-  describe "#delete" do
-    it "makes a DELETE request" do
-      stub_request(:delete, "#{base_url}/v1/test")
-        .to_return(status: 200, body: '{"ok": true}', headers: { "Content-Type" => "application/json" })
-
-      response = client.delete("/v1/test")
-      expect(response["ok"] || response[:ok]).to be true
-    end
-  end
-
   describe "HTTP error handling" do
     it "raises RateLimitError on 429" do
       stub_request(:get, "#{base_url}/v1/test")

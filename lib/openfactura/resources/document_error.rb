@@ -77,7 +77,7 @@ module Openfactura
 
     # Check if error has details
     # @return [Boolean] True if details array is not empty
-    def has_details?
+    def details?
       !@details.nil? && !@details.empty?
     end
 

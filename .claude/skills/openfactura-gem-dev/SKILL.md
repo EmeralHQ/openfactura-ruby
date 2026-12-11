@@ -21,7 +21,7 @@ Consumidor típico: una app Rails que emite facturas (tipo 33) y consulta su est
 ```
 lib/openfactura.rb              # Entrypoint: Zeitwerk loader + módulo con accessors singleton
 ├── config.rb                   # Config de clase (api_key, environment, timeout, logger, api_base_url)
-├── client.rb                   # Cliente HTTP (HTTParty): get/post/put/delete + manejo de errores HTTP
+├── client.rb                   # Cliente HTTP (HTTParty): get/post + manejo de errores HTTP
 ├── error.rb                    # Jerarquía de errores + ErrorPayload (parser interno de bodies de error)
 ├── railtie.rb                  # Integración Rails
 ├── dsl.rb                      # Namespace DSL

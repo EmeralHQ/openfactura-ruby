@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   should pass `max_retries: 0`, or attempts multiply (#14)
 
 ### Changed
+- **`DocumentQueryResponse#has_document?` is now `#document?` and `DocumentError#has_details?` is
+  now `#details?`. Breaking.** Idiomatic Ruby predicate names; the old names are gone, with no
+  deprecated alias. **Migration**: rename the calls. Code that checks
+  `respond_to?(:has_details?)` before calling it now silently skips the branch (#20)
+- `Receiver#to_api_hash` compacts its hash like `Issuer` and `DteItem`. No change to the JSON sent:
+  all six receiver fields are required, so none of them can be `nil` there (#20)
 - **`Openfactura::Client` is now per-instance and self-contained. Breaking.** It takes its options as
   keyword arguments — `Client.new(api_key:, environment:, timeout:, logger:, api_base_url:)` — instead
   of reading `Openfactura::Config`, and it is frozen once built. Nothing is consulted at request time,
@@ -82,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_group`. Development-only change: no runtime or public API impact
 
 ### Removed
+- **`Client#put` and `Client#delete`. Breaking.** No endpoint used them, and unlike `#post` they did
+  not serialize a hash body to JSON (#20)
 - **`Openfactura::SandboxCompanies` is no longer part of the gem. Breaking.** It embedded the
   sandbox API keys in `lib/` and shipped them to every consumer. They are Open Factura's public
   demo keys, so nothing leaked, but production code is no place for credentials or test

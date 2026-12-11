@@ -82,7 +82,7 @@ module Openfactura
 
     # Check if response has document data (for json query)
     # @return [Boolean] True if document is available
-    def has_document?
+    def document?
       !@document.nil?
     end
 
