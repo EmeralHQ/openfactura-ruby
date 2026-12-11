@@ -571,7 +571,7 @@ begin
   response = Openfactura.documents.emit(dte: dte, issuer: issuer, idempotency_key: key)
   invoice.update!(token: response.token, folio: response.folio)
 rescue Openfactura::DocumentError => e
-  raise unless e.code == "OF-06" && e.token
+  raise unless e.base_code == "OF-06" && e.token
 
   # Already emitted: recover it instead of emitting a second one
   emitted = Openfactura.documents.find_by_token(token: e.token, value: "json")
@@ -602,6 +602,21 @@ The gem includes a complete mapping of Open Factura error codes:
 - **OF-21**: Base de datos no disponible intente más tarde
 - **OF-22**: Problema al procesar los datos
 - **OF-23**: DTE no soportado (bloqueo temporal)
+
+The API also returns sub-codes that the docs do not list, such as `OF-10.1` for a missing
+`Referencia`. `e.code` keeps the sub-code as the API sent it, `e.base_code` drops it, and
+`error_description` describes it by its base code (`OF-10.1` → "Validación de Campos"). Branch on
+`base_code`, so a sub-code does not fall through:
+
+```ruby
+rescue Openfactura::DocumentError => e
+  case e.base_code
+  when "OF-10" then show_field_errors(e.details) # OF-10 and OF-10.1
+  when "OF-06" then recover(e.token)
+  else raise
+  end
+end
+```
 
 ## Complete Example: Rails Controller
 

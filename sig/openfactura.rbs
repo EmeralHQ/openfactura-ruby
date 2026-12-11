@@ -115,7 +115,10 @@ module Openfactura
   # An OF-xx business error from DTE emission.
   class DocumentError < Error
     ERROR_CODES: Hash[String, String]
+    # Matches a sub-code such as "OF-10.1" and captures its base code
+    SUBCODE_PATTERN: Regexp
 
+    # Verbatim from the API, sub-code included ("OF-10.1")
     attr_reader code: String?
     attr_reader details: Array[Hash[untyped, untyped]]
     # The token of the DTE already emitted, on OF-06; nil otherwise.
@@ -126,6 +129,8 @@ module Openfactura
     def initialize: (?Hash[untyped, untyped] attributes) -> void
     def message: () -> String
     def error_description: () -> String
+    # "OF-10" for both "OF-10" and "OF-10.1"
+    def base_code: () -> String?
     def details_for_field: (String | Symbol field_name) -> Array[Hash[untyped, untyped]]
     def details?: () -> bool
     def error_fields: () -> Array[untyped]

@@ -102,12 +102,55 @@ RSpec.describe Openfactura::DocumentError do
     it "returns unknown message for invalid error code" do
       expect(described_class.error_description("OF-99")).to eq("Unknown error code: OF-99")
     end
+
+    it "describes a sub-code such as OF-10.1 by its base code" do
+      expect(described_class.error_description("OF-10.1")).to eq("Validación de Campos")
+      expect(described_class.error_description("OF-06.12")).to eq("Validación Idempotencia")
+    end
+
+    it "does not treat other suffixes or unknown base codes as sub-codes" do
+      expect(described_class.error_description("OF-99.1")).to eq("Unknown error code: OF-99.1")
+      expect(described_class.error_description("OF-10x")).to eq("Unknown error code: OF-10x")
+      expect(described_class.error_description("OF-1.0")).to eq("Unknown error code: OF-1.0")
+      expect(described_class.error_description(nil)).to eq("Unknown error code: ")
+    end
   end
 
   describe "#error_description" do
     it "returns description for current error code" do
       error = described_class.new(code: "OF-01", message: "Test")
       expect(error.error_description).to eq("Faltan datos obligatorios")
+    end
+
+    it "keeps the sub-code the API returns and describes it by its base code" do
+      error = described_class.new(
+        error: {
+          code: "OF-10.1",
+          message: "Validación de Campos",
+          details: [{ field: "Referencia", issue: "Debe tener datos referencia" }],
+        },
+      )
+
+      expect(error.code).to eq("OF-10.1")
+      expect(error.error_description).to eq("Validación de Campos")
+      expect(error.to_h[:description]).to eq("Validación de Campos")
+    end
+  end
+
+  describe "#base_code" do
+    it "drops the sub-code, so OF-10 and OF-10.1 branch the same way" do
+      expect(described_class.new(code: "OF-10.1").base_code).to eq("OF-10")
+      expect(described_class.new(code: "OF-06.12").base_code).to eq("OF-06")
+    end
+
+    it "returns a code without sub-code unchanged" do
+      expect(described_class.new(code: "OF-06").base_code).to eq("OF-06")
+      expect(described_class.new(code: "OF-429").base_code).to eq("OF-429")
+      expect(described_class.new(code: "OF-10x").base_code).to eq("OF-10x")
+    end
+
+    it "is nil when the error has no code" do
+      expect(described_class.new(message: "Sin código").base_code).to be_nil
     end
   end
 

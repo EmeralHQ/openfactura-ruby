@@ -140,6 +140,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ApiError#response_body` and parse it yourself (#18)
 
 ### Fixed
+- `DocumentError#error_description` described sub-codes such as `OF-10.1`, which the API returns for
+  field validations (verified on the sandbox on 2026-12-11), as "Unknown error code". A sub-code is
+  now described by its base code (`OF-10.1` → "Validación de Campos"). `#code` still returns the
+  sub-code verbatim, and the new `DocumentError#base_code` returns the code without it (`"OF-10"` for
+  both `OF-10` and `OF-10.1`), so a `case` on the error does not let a sub-code fall through. The
+  OF-06 recovery example in the README now compares `base_code`
 - **Amounts that are not numbers now raise `ValidationError`. Breaking.** `DteItem` (`quantity`,
   `price`, `amount`) and `Totals` (`total_amount`, `net_amount`, `tax_amount`, `exempt_amount`,
   `period_amount`, `amount_to_pay`) converted their values with `to_i`/`to_f`, so `"abc"` became

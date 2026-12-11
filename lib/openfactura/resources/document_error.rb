@@ -25,6 +25,10 @@ module Openfactura
       "OF-23" => "DTE no soportado. Se bloquea envio de RVD(ex RCOF) y la emisión de boletas, ya sea por que el usuario se encuentra emitiendo con el SII, el usuario solicito la baja o se esta corrigiendo el folio siguiente del DTE (bloqueo temporal)"
     }.freeze
 
+    # The API also returns sub-codes of a documented code, such as "OF-10.1" for a field validation
+    # (verified on the sandbox on 2026-12-11). They are not in the docs; the base code describes them.
+    SUBCODE_PATTERN = /\A(OF-\d+)\.\d+\z/
+
     # token: on OF-06 (repeated Idempotency-Key) the API returns the token of the DTE it already
     # emitted, so the caller can recover it with `find_by_token` instead of emitting again. nil otherwise.
     attr_reader :code, :details, :token
@@ -51,11 +55,18 @@ module Openfactura
 
     class << self
       # Get error description for a code
-      # @param code [String] Error code (e.g., "OF-01")
+      # @param code [String] Error code (e.g., "OF-01"), or a sub-code ("OF-10.1"), described by its base code
       # @return [String] Error description
       def error_description(code)
-        ERROR_CODES[code] || "Unknown error code: #{code}"
+        ERROR_CODES[code] || ERROR_CODES[code.to_s[SUBCODE_PATTERN, 1]] || "Unknown error code: #{code}"
       end
+    end
+
+    # The documented code without the sub-code: "OF-10" for both "OF-10" and "OF-10.1". Branch on this
+    # instead of #code, so a sub-code the API starts returning does not fall through.
+    # @return [String, nil] Base code, or the code itself when it has no sub-code
+    def base_code
+      @code.to_s[SUBCODE_PATTERN, 1] || @code
     end
 
     # Get error description for current code
