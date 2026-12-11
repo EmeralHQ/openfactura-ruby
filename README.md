@@ -653,7 +653,9 @@ end
 | `api_base_url` | String | `nil` | Override base URL (uses environment-based URL if nil) |
 | `max_retries` | Integer | `2` | Retries after a 429 or 5xx; `0` disables them (see below) |
 
-Reconfiguring rebuilds the default client, so a later `Openfactura.configure` takes effect.
+Changing a setting rebuilds the default client, so a later `Openfactura.configure` or a single
+assignment such as `Openfactura.config.timeout = 60` takes effect on the next call. Clients built
+with `Openfactura::Client.new` never read `Config` and are not affected.
 
 ### Retries
 

@@ -44,14 +44,26 @@ module Openfactura
       Config
     end
 
-    # The default client, built from Config on first use.
+    # The default client, built from Config on first use and rebuilt whenever Config has changed
+    # since, so `Openfactura.config.timeout = 60` takes effect like a `configure` block does.
     # @raise [Openfactura::ValidationError] if the api_key has not been configured
     def client
-      # Double-checked under a mutex: without it two threads racing the first call would each build
-      # a client and one would be silently discarded.
-      return @client if @client
+      options = Config.to_client_options
+      # One frozen [options, client] pair, read once, so a reader never pairs one build's options
+      # with another build's client.
+      built = @default_client
+      return built.last if built&.first == options
 
-      @mutex.synchronize { @client ||= Client.new(**Config.to_client_options) }
+      # Double-checked under a mutex: without it two threads racing a build would each create a
+      # client and one would be silently discarded.
+      @mutex.synchronize do
+        built = @default_client
+        unless built&.first == options
+          built = [options, Client.new(**options)].freeze
+          @default_client = built
+        end
+        built.last
+      end
     end
 
     # DSL accessors, delegated to the default client.
@@ -65,7 +77,7 @@ module Openfactura
 
     # Discard the default client so the next call rebuilds it from the current Config.
     def reset!
-      @mutex.synchronize { @client = nil }
+      @mutex.synchronize { @default_client = nil }
     end
   end
 end

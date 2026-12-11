@@ -65,14 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The constructor validates its options and raises `Openfactura::ValidationError` for a blank
   `api_key`, an `environment` other than `:sandbox`/`:production` (as a Symbol or String), or a
   `timeout` that is not a positive Integer or Float. A `nil` environment or timeout takes the default
-- `Openfactura.configure` now rebuilds the default client. It used to be memoized on first use, so
-  every `configure` after the first request was silently ignored and the SDK kept using the old API
-  key with no indication. The default client is also built under a mutex, so concurrent first calls
-  cannot each construct one
+- Changing the configuration now rebuilds the default client. It used to be memoized on first use,
+  so every `configure` after the first request was silently ignored and the SDK kept using the old
+  API key with no indication. The facade compares `Config` with the options its client was built
+  from on every call, so a single setting assigned outside `configure`
+  (`Openfactura.config.timeout = 60`) takes effect too. The default client is built under a mutex,
+  so concurrent calls cannot each construct one
 - `Openfactura::Config` survives as the source of defaults for the facade's default client only; it
-  is read exactly once, when that client is built. Its public accessors are unchanged, plus a new
-  `Config.to_client_options`. `Config::ENVIRONMENT_URLS` is now the single environment → base URL
-  lookup table shared with `Client`
+  is read only by the facade, and a client never reads it after construction. Its public accessors
+  are unchanged, plus a new `Config.to_client_options`. `Config::ENVIRONMENT_URLS` is now the
+  single environment → base URL lookup table shared with `Client`
 - Expanded `CLAUDE.md` with testing, RuboCop, backward-compatibility and secret-handling rules
 - Integration specs no longer run in the default `bundle exec rspec` suite. They hit the real
   sandbox and need credentials; opt in with `RUN_INTEGRATION=1` or `--tag integration`

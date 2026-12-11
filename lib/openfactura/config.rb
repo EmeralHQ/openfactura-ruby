@@ -85,9 +85,10 @@ module Openfactura
 
       # Snapshot of the configured defaults, as the keyword arguments `Client.new` expects.
       #
-      # This is the ONLY bridge between global configuration and a client, and the facade calls it
-      # exactly once per client — at construction. Nothing reads Config during a request, which is
-      # what makes a client safe to hand to another thread or another tenant.
+      # This is the ONLY bridge between global configuration and a client. The facade calls it on
+      # every `Openfactura.client` to notice changes, but a client gets it once, at construction:
+      # nothing reads Config during a request, which is what makes a client safe to hand to another
+      # thread or another tenant.
       #
       # @return [Hash] keyword arguments for Client.new
       def to_client_options
