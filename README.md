@@ -288,7 +288,7 @@ receiver = Openfactura::DSL::Receiver.new(
   rut: "76430498-5",              # Required
   business_name: "HOSTY SPA",    # Required (automatically truncated to 100 characters)
   business_activity: "ACTIVIDADES DE CONSULTORIA",  # Required (automatically truncated to 40 characters)
-  contact: "Juan Pérez",          # Required
+  contact: "Juan Pérez",          # Optional (Contacto): omitted when blank, truncated to 80 characters
   address: "ARTURO PRAT 527",      # Required
   commune: "Curicó"               # Required
 )

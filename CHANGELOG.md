@@ -60,6 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   should pass `max_retries: 0`, or attempts multiply (#14)
 
 ### Changed
+- `Receiver#contact` (`Contacto`) is optional. The SII makes it optional in every DTE type and the
+  API accepts documents without it (verified on the sandbox on 2026-12-12 with types 33, 34, 56 and
+  61), but the gem raised `ValidationError` when it was missing, so it rejected valid documents. A
+  blank `contact` is now left out instead of sent as `Contacto: ""`, and a long one is truncated to
+  the 80 characters the SII allows. `Receiver::REQUIRED_FIELDS` no longer lists `:contact`
 - The `DSL::Documents` and `DSL::Organizations` specs drive the real `Client` through WebMock instead
   of an `instance_double(Client)`. They now assert the JSON body, headers and query that actually
   travel, and answer with bodies shaped like the API's, parsed with String keys. With the double,

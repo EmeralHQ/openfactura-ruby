@@ -280,6 +280,7 @@ module Openfactura
 
     class Receiver
       REQUIRED_FIELDS: Array[Symbol]
+      CONTACT_MAX_LENGTH: Integer
 
       attr_accessor rut: String?
       attr_accessor business_name: String?
