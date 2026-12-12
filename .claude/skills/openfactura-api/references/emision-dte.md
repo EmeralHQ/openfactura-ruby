@@ -274,7 +274,7 @@ Notas y campos adicionales observados en los ejemplos oficiales:
 Notas:
 
 - La tabla oficial marca estos campos como requeridos para documentos tributarios tipo factura; sin embargo, la exigencia varía por tipo de DTE. En **boletas (39/41)** los ejemplos oficiales solo envían `RUTRecep` (con el RUT genérico `66666666-6` para consumidor final).
-- Varios ejemplos oficiales de facturas omiten `Contacto` y son aceptados; tratarlo como recomendado más que estrictamente obligatorio (ver §9, inconsistencias).
+- `Contacto` es **opcional** en la práctica, aunque la tabla lo marque `*`: el SII lo define opcional (3) en todos los tipos, varios ejemplos oficiales lo omiten, y el sandbox aceptó sin WARNING tipos 33, 34, 56 y 61 sin `Contacto` (verificado 2026-12-12). El gem lo trata como opcional.
 
 ### 3.6 `Transporte` (opcional; usado en Guía de Despacho)
 

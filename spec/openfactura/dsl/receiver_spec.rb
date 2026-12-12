@@ -66,7 +66,7 @@ RSpec.describe Openfactura::DSL::Receiver do
       end.to raise_error(Openfactura::ValidationError) do |error|
         expect(error.message).to include("Receiver validation failed")
         expect(error.message).to include("business_activity")
-        expect(error.message).to include("contact")
+        expect(error.message).not_to include("contact")
         expect(error.message).to include("address")
         expect(error.message).to include("commune")
         expect(error.errors[:receiver]).to be_an(Array)
@@ -87,8 +87,28 @@ RSpec.describe Openfactura::DSL::Receiver do
         receiver.to_api_hash
       end.to raise_error(Openfactura::ValidationError) do |error|
         expect(error.message).to include("business_activity")
-        expect(error.message).to include("contact")
+        expect(error.errors[:receiver]).to eq([:business_activity])
       end
+    end
+
+    it "omits Contacto when contact is nil or blank, since the SII makes it optional" do
+      attributes = {
+        rut: "76430498-5", business_name: "HOSTY SPA", business_activity: "CONSULTORIA",
+        address: "ARTURO PRAT 527", commune: "Curicó",
+      }
+
+      [nil, "", "   "].each do |contact|
+        expect(described_class.new(attributes.merge(contact: contact)).to_api_hash).not_to have_key(:Contacto)
+      end
+    end
+
+    it "truncates contact to the 80 characters the SII allows" do
+      receiver = described_class.new(
+        rut: "76430498-5", business_name: "HOSTY SPA", business_activity: "CONSULTORIA",
+        contact: "x" * 85, address: "ARTURO PRAT 527", commune: "Curicó",
+      )
+
+      expect(receiver.to_api_hash[:Contacto]).to eq("x" * 80)
     end
 
     it "validates all required fields are present" do

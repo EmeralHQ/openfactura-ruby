@@ -9,8 +9,10 @@ module Openfactura
     class Receiver
       include RutValidation
 
-      # Required fields for Receiver
-      REQUIRED_FIELDS = %i[rut business_name business_activity contact address commune].freeze
+      # Required fields for Receiver. contact (Contacto) is optional for the SII in every DTE type
+      # (formato DTE: N, 3-3-3-3-3-3-3-3-3-3) and the API accepts a document without it.
+      REQUIRED_FIELDS = %i[rut business_name business_activity address commune].freeze
+      CONTACT_MAX_LENGTH = 80
 
       attr_accessor :rut, :business_name, :business_activity, :contact, :address, :commune
 
@@ -36,7 +38,7 @@ module Openfactura
           RUTRecep: @rut,
           RznSocRecep: @business_name.to_s[0, 100],
           GiroRecep: @business_activity.to_s[0, 40],
-          Contacto: @contact,
+          Contacto: contact_value,
           DirRecep: @address,
           CmnaRecep: @commune
         }.compact
@@ -50,6 +52,13 @@ module Openfactura
       end
 
       private
+
+      # A blank contact is left out rather than sent as Contacto: "".
+      def contact_value
+        return if @contact.nil? || @contact.to_s.strip.empty?
+
+        @contact.to_s[0, CONTACT_MAX_LENGTH]
+      end
 
       # Validate that all required fields are present and not empty
       # @raise [ValidationError] if any required field is missing or empty
@@ -70,7 +79,6 @@ module Openfactura
           when :rut then "rut (RUTRecep)"
           when :business_name then "business_name (RznSocRecep)"
           when :business_activity then "business_activity (GiroRecep)"
-          when :contact then "contact (Contacto)"
           when :address then "address (DirRecep)"
           when :commune then "commune (CmnaRecep)"
           else field.to_s

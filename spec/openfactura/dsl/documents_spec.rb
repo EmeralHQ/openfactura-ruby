@@ -183,7 +183,7 @@ RSpec.describe Openfactura::DSL::Documents do
         receiver = Openfactura::DSL::Receiver.new(
           rut: "76430498-5",
           business_name: "HOSTY SPA"
-          # Missing: business_activity, contact, address, commune
+          # Missing: business_activity, address, commune (contact is optional)
         )
 
         dte = Openfactura::DSL::Dte.new(
@@ -209,7 +209,7 @@ RSpec.describe Openfactura::DSL::Documents do
         end.to raise_error(Openfactura::ValidationError) do |error|
           expect(error.message).to include("Receiver validation failed")
           expect(error.message).to include("business_activity")
-          expect(error.message).to include("contact")
+          expect(error.message).not_to include("contact")
           expect(error.message).to include("address")
           expect(error.message).to include("commune")
           expect(error.errors[:receiver]).to be_an(Array)
