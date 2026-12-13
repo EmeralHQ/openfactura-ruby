@@ -362,7 +362,7 @@ Campos adicionales observados en los ejemplos oficiales:
 | `MontoPeriodo` | int | Facturas/NC/ND/Guías en los ejemplos. |
 | `TotalPeriodo` | int | Boletas (39/41) en los ejemplos. |
 
-Coherencia aritmética: la API valida los montos (`MntNeto`, `IVA`, `MntTotal`) contra el `Detalle` y `DscRcgGlobal`; una descuadratura produce error `OF-10` con `details` por campo (ver §7). La doc oficial no dice con qué tolerancia; lo observado está en §3.12.
+Coherencia aritmética: la API valida los montos (`MntNeto`, `IVA`, `MntTotal`) contra el `Detalle` y `DscRcgGlobal`; una descuadratura produce error `OF-10` con `details` por campo (ver §7). La doc oficial no lo describe ni dice con qué tolerancia; lo observado en el sandbox, que lo confirma, está en §3.12.
 
 ### 3.12 Validación numérica observada en el sandbox (2026-12-13)
 
@@ -399,11 +399,26 @@ Nada de esto está en la doc oficial. Se verificó emitiendo facturas 33 de una 
 | Total 2381 o 2382 con IVA 380 | Aceptado. |
 | Total 2400 con IVA 380 | `OF-10` en `MntTotal` (`"Monto erróneo : 2400/2380"`). |
 | Neto 150 con IVA 28 o 29 | Aceptado en ambos casos (el exacto es 28,5). |
-| `MntNeto: 2001` con una línea de 2000 | Aceptado. |
 | `MontoItem` 1231 con `1.23 × 1000.12` (= 1230,15) | Aceptado. |
 | `MontoItem` 1232 o 1235 con la misma línea | `OF-10`, `{ "field": "MontoItem", "issue": "Error en el item Nº: 1 /1230" }` |
 
-En resumen: **IVA ±1 peso; total hasta 3 pesos y rechazado a 4; `MontoItem` ±1 peso** respecto de `QtyItem × PrcItem`. En los `issue` de `IVA` y `MntTotal` el formato es `enviado/esperado`; en el de `MontoItem`, `/esperado`.
+**Totales contra el detalle**
+
+| Enviado | Respuesta |
+|---|---|
+| Mixta correcta: línea afecta de 2000 y línea con `IndExe: 1` de 1000; `MntNeto` 2000, `MntExe` 1000, `MntTotal` 3380 | Aceptado. |
+| `MntNeto: 2001` con una línea de 2000 | Aceptado. |
+| `MntNeto: 2002` con una línea de 2000 | `OF-10` en `MntNeto` (`"Monto erróneo : 2002/2000"`). |
+| `MntNeto: 2100` con una línea de 2000, IVA y total coherentes con 2100 | `OF-10` en `MntNeto`, `IVA` (`"399/380"`) y `MntTotal` (`"2499/2380"`). |
+| Ítem fuera del total: dos líneas afectas (2000 + 1000) con `MntNeto` 2000 | `OF-10` en `MntNeto` (`"Monto erróneo : 2000/3000"`), `IVA` (`"380/570"`) y `MntTotal` (`"2380/3570"`). |
+| `MntExe: 1100` con una línea exenta de 1000 | `OF-10` en `MntExe` (`"Monto erróneo : 1100/1000"`) y `MntTotal` (`"3480/3380"`). |
+| Línea exenta contada como afecta: `MntNeto` 3000, sin `MntExe` | `OF-10` en `MntNeto` (`"3000/2000"`), `MntExe` (`"Debe Indicar MntExe "`), `IVA` y `MntTotal`. |
+
+En resumen:
+
+- **La API recalcula los Totales desde el `Detalle`**: `MntNeto` es la suma de las líneas afectas, `MntExe` la de las líneas con `IndExe`, el IVA es el 19% del neto que ella calcula y el total es la suma. Compara lo enviado contra eso.
+- **Tolerancias: IVA ±1 peso; `MntNeto` ±1 peso; `MontoItem` ±1 peso** respecto de `QtyItem × PrcItem`; **total hasta 3 pesos**, rechazado a 4.
+- En los `issue` de `MntNeto`, `MntExe`, `IVA` y `MntTotal` el formato es `enviado/esperado`; en el de `MontoItem`, `/esperado`.
 
 ---
 
