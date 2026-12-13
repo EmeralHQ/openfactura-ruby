@@ -49,7 +49,7 @@ module Openfactura
 
     attr_reader :api_key, :environment, :timeout, :logger, :base_url, :documents, :organizations
 
-    attr_reader :max_retries
+    attr_reader :max_retries, :validate_totals
 
     # A self-contained, immutable client. Every option it needs is passed in and frozen here, so a
     # request never consults global state: two clients built with different keys are fully
@@ -68,10 +68,14 @@ module Openfactura
     # @param max_retries [Integer] retries after a 429 or 5xx (default 2; 0 disables them). A GET is
     #   always retried; a POST only when it carries an Idempotency-Key, which `Documents#emit` always
     #   sends, so a retried emission cannot get a second folio
+    # @param validate_totals [Boolean] make `Documents#emit` check that Totales add up before the
+    #   request (default false: the SII accepts a DTE whose arithmetic is wrong). See
+    #   DSL::TotalsValidation
     # @raise [Openfactura::ValidationError] if the api_key is blank, the environment is unknown, the
-    #   timeout is not a positive number or max_retries is not a non-negative Integer
+    #   timeout is not a positive number, max_retries is not a non-negative Integer or
+    #   validate_totals is not true or false
     def initialize(api_key:, environment: DEFAULT_ENVIRONMENT, timeout: DEFAULT_TIMEOUT, logger: nil,
-      api_base_url: nil, max_retries: DEFAULT_MAX_RETRIES)
+      api_base_url: nil, max_retries: DEFAULT_MAX_RETRIES, validate_totals: false)
       @api_key = api_key
       # Only a String is converted: anything else that is not :sandbox or :production must reach
       # validate! as-is and raise ValidationError, not a NoMethodError from calling to_sym on it.
@@ -80,6 +84,7 @@ module Openfactura
       @timeout = timeout || DEFAULT_TIMEOUT
       @logger = logger
       @max_retries = max_retries.nil? ? DEFAULT_MAX_RETRIES : max_retries
+      @validate_totals = validate_totals.nil? ? false : validate_totals
       validate!
 
       @base_url = api_base_url || Config::ENVIRONMENT_URLS.fetch(@environment)
@@ -131,6 +136,11 @@ module Openfactura
 
       unless @max_retries.is_a?(Integer) && !@max_retries.negative?
         raise ValidationError, "max_retries must be a non-negative Integer, got #{@max_retries.inspect}"
+      end
+
+      # A truthy String such as "false" would turn the check on: only the two booleans are accepted.
+      unless [true, false].include?(@validate_totals)
+        raise ValidationError, "validate_totals must be true or false, got #{@validate_totals.inspect}"
       end
     end
 

@@ -20,7 +20,7 @@ Consumidor típico: una app Rails que emite facturas (tipo 33) y consulta su est
 
 ```
 lib/openfactura.rb              # Entrypoint: Zeitwerk loader + módulo con accessors singleton
-├── config.rb                   # Config de clase (api_key, environment, timeout, logger, api_base_url)
+├── config.rb                   # Config de clase (api_key, environment, timeout, logger, api_base_url, max_retries, validate_totals)
 ├── client.rb                   # Cliente HTTP (HTTParty): get/post + manejo de errores HTTP
 ├── error.rb                    # Jerarquía de errores + ErrorPayload (parser interno de bodies de error)
 ├── railtie.rb                  # Integración Rails
@@ -96,6 +96,14 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`, `
    Un campo de monto nuevo va en `AMOUNT_FIELDS`.
 7. Los RUT se validan con `include RutValidation` + `validate_rut!(api_key, scope)` (formato sin puntos,
    rango 100.000..99.000.000 y DV módulo 11; #16). Una clase nueva con RUT hace lo mismo.
+8. La cuadratura de Totales es **opt-in** (`validate_totals: true` en `Client`/`Config`, #17): el SII no rechaza
+   errores aritméticos, así que el chequeo no corre por defecto. Vive en `DSL::TotalsValidation`, lo llama
+   `Documents#emit` sobre el hash ya convertido, y solo corre en los tipos de `CHECKED_TYPES` (33, 34, 52, 56,
+   61), donde `MntNeto + IVA + MntExe` es la fórmula completa de lo que el gem modela. El IVA esperado es
+   `MntNeto × TasaIVA / 100` redondeado al peso con 0,5 hacia arriba (Ley 18.267 art. 21) y sin tolerancia:
+   ver `sii-dte-formato`, §11 regla 4. Al agregar un tipo o un
+   campo de Totales (`ImptoReten`, comisiones…), decide explícitamente si entra a `CHECKED_TYPES` o a
+   `UNDERSTOOD_KEYS`.
 
 ### Mapeo de campos DSL → API (estado actual)
 

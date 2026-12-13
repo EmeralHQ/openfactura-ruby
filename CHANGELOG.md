@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Opt-in check that the totals add up before emitting.** With `validate_totals: true` (new
+  `Client.new` keyword and `Openfactura.configure` setting, default `false`), `documents.emit`
+  raises `Openfactura::ValidationError` before the request when `MntTotal` is not
+  `MntNeto + IVA + MntExe`, when `IVA` is not `MntNeto × TasaIVA / 100` rounded to the peso (50
+  centavos or more go up, Ley 18.267 art. 21; no tolerance), or when `TasaIVA` is not a
+  percentage above 0 and up to 100 (`19`, not `0.19`). The SII accepts a DTE whose arithmetic is
+  wrong and the only fix afterwards is a credit or debit note, so this is the one local defense;
+  it is off by default because it is stricter than the SII. It runs on types 33, 34, 52, 56 and
+  61, where that sum is the whole formula for what the gem can send, and skips 43, 46 and exports.
+  No change in behavior unless enabled (#17)
 - **References (`Referencia`), so the gem can emit credit and debit notes.** `Dte` takes
   `references:`, an array of `Openfactura::DSL::Reference` objects or hashes (`line_number`,
   `document_type`, `folio`, `date`, `code`, `reason` → `NroLinRef`, `TpoDocRef`, `FolioRef`,

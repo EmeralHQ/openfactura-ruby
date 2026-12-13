@@ -725,6 +725,12 @@ Ayudas.
 3. **Cuadratura del neto**: `MntNeto` = Σ `MontoItem` de ítems afectos − descuentos globales +
    recargos globales asignados a afectos. `MntExe` = ídem para ítems exentos/no afectos.
 4. **IVA**: `IVA` = `MntNeto` × `TasaIVA`. `IVAProp`/`IVATerc` < `IVA`.
+   *Redondeo (fuera del formato DTE, que no lo define):* neto, IVA y total van en pesos enteros,
+   cada uno aproximado según la Ley 18.267 art. 21: se desprecian las fracciones inferiores a 50
+   centavos y se elevan al entero superior las de 50 o más. El SII lo aplica al IVA de una
+   factura en el [Oficio Ord. 3.257 de 09.11.2009](https://www.sii.cl/pagina/jurisprudencia/adminis/2009/ventas/ja3257.htm).
+   Ninguna fuente oficial (SII o Haulmer) documenta una tolerancia en pesos entre el IVA
+   informado y `MntNeto` × tasa.
 5. **Montos brutos**: si `MntBruto` = 1 (líneas expresadas con IVA incluido, solo documentos
    sin impuestos adicionales), el neto se obtiene dividiendo por (1 + tasa de IVA).
 6. **Total**: fórmula de `MntTotal` en 4.5.a. En exportación, `MntTotal` = 0 si

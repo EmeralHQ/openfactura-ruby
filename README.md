@@ -96,6 +96,9 @@ Openfactura.configure do |config|
   # Optional: Retries after a 429 or 5xx (default: 2; 0 disables them)
   # config.max_retries = 2
 
+  # Optional: Check that Totales add up before emitting (default: false, the SII does not)
+  # config.validate_totals = true
+
   # Optional: Custom logger (default: nil, uses Rails.logger if available)
   # config.logger = Rails.logger
 
@@ -367,6 +370,47 @@ Openfactura::DSL::DteItem.new(line_number: 1, name: "x", quantity: 1, price: 100
 
 Without this check a value like `"abc"` became `0` and the DTE went out for $0. The SII accepts
 wrong amounts, so the only fix after emitting is a credit note. `0` is still a valid amount.
+
+#### Checking that totals add up (opt-in)
+
+The SII does not reject a DTE whose arithmetic is wrong. Its document format says so (rule 8 of the
+amount rules): it rejects missing or malformed fields, and content errors such as a miscalculated
+IVA are corrected afterwards with a credit or debit note. A total that does not add up is therefore
+emitted as is.
+
+With `validate_totals: true`, `documents.emit` checks the totals before sending anything and raises
+`Openfactura::ValidationError` if they do not add up:
+
+```ruby
+client = Openfactura::Client.new(api_key: key, validate_totals: true)
+# or, for the default client: Openfactura.configure { |config| config.validate_totals = true }
+
+totals = Openfactura::DSL::Totals.new(net_amount: 100_000, tax_amount: 19_000, total_amount: 200_000, tax_rate: 19)
+client.documents.emit(dte: Openfactura::DSL::Dte.new(type: 33, totals: totals, ...), issuer: issuer)
+# => Openfactura::ValidationError: Totals validation failed: total_amount (MntTotal) = 200000 does
+#    not match net_amount + tax_amount + exempt_amount (MntNeto + IVA + MntExe) = 119000
+```
+
+What it checks:
+
+- `total_amount` = `net_amount` + `tax_amount` + `exempt_amount`. A missing one counts as 0; with
+  none of the three there is nothing to check.
+- `tax_amount` = `net_amount` × `tax_rate` / 100 rounded to the peso, when the three are present.
+  Fractions under 50 centavos are dropped and 50 or more go up: a net amount of 150 at 19% is an
+  IVA of 29, not 28. That is the rule of Ley 18.267 art. 21, which the SII applies to the IVA of
+  an invoice in [Oficio 3.257 of 2009](https://www.sii.cl/pagina/jurisprudencia/adminis/2009/ventas/ja3257.htm).
+- `tax_rate` is a percentage above 0 and up to 100: `19`, not `0.19`.
+
+The IVA has to match to the peso. Neither the SII nor OpenFactura documents a tolerance, and the
+rule gives a single whole number. If you work back from a price with IVA included, compute the IVA
+from the rounded net amount rather than as `gross - net`, which can be one peso off: a gross
+price of 680 is a net amount of 571 and an IVA of 108, for a total of 679.
+
+It is **off by default** because it is stricter than the SII, and it only runs on the types where
+that sum is the whole formula for what this gem can send: **33, 34, 52, 56 and 61**. It skips the
+settlement invoice (43), whose total subtracts commissions and admits negative amounts; the purchase
+invoice (46), whose total subtracts the IVA withheld; and exports (110, 111, 112), which are in a
+foreign currency and can have a total of 0. It does not compare the totals with the detail lines.
 
 #### Issuer
 
@@ -704,6 +748,7 @@ end
 | `logger` | Object | `nil` | Custom logger (uses Rails.logger if available) |
 | `api_base_url` | String | `nil` | Override base URL (uses environment-based URL if nil) |
 | `max_retries` | Integer | `2` | Retries after a 429 or 5xx; `0` disables them (see below) |
+| `validate_totals` | Boolean | `false` | Check that the totals add up before emitting (see [Checking that totals add up](#checking-that-totals-add-up-opt-in)) |
 
 Changing a setting rebuilds the default client, so a later `Openfactura.configure` or a single
 assignment such as `Openfactura.config.timeout = 60` takes effect on the next call. Clients built
@@ -738,7 +783,8 @@ client = Openfactura::Client.new(
   environment: Rails.env.production? ? :production : :sandbox,
   timeout:     30,           # optional
   logger:      Rails.logger, # optional
-  max_retries: 2             # optional
+  max_retries: 2,            # optional
+  validate_totals: true      # optional
 )
 
 client.documents.emit(dte: dte, issuer: issuer)

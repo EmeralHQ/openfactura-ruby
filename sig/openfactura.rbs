@@ -41,6 +41,8 @@ module Openfactura
     def self.api_base_url=: (String?) -> String?
     def self.max_retries: () -> Integer
     def self.max_retries=: (Integer) -> Integer
+    def self.validate_totals: () -> bool
+    def self.validate_totals=: (bool) -> bool
     def self.base_url: () -> String
     def self.validate!: () -> void
     def self.to_client_options: () -> Hash[Symbol, untyped]
@@ -59,6 +61,7 @@ module Openfactura
     attr_reader timeout: Integer | Float
     attr_reader logger: untyped
     attr_reader max_retries: Integer
+    attr_reader validate_totals: bool
     attr_reader base_url: String
     attr_reader documents: DSL::Documents
     attr_reader organizations: DSL::Organizations
@@ -69,7 +72,8 @@ module Openfactura
       ?timeout: (Integer | Float)?,
       ?logger: untyped,
       ?api_base_url: String?,
-      ?max_retries: Integer?
+      ?max_retries: Integer?,
+      ?validate_totals: bool?
     ) -> void
 
     # Parsed JSON body (usually a Hash), or the raw body when it is not JSON.

@@ -439,6 +439,20 @@ RSpec.describe Openfactura::Client do
       end
     end
 
+    it "leaves validate_totals off by default, also for nil" do
+      expect(described_class.new(api_key: "k").validate_totals).to be(false)
+      expect(described_class.new(api_key: "k", validate_totals: nil).validate_totals).to be(false)
+      expect(described_class.new(api_key: "k", validate_totals: true).validate_totals).to be(true)
+    end
+
+    # "false" is truthy: accepting it would turn the check on for someone who meant to turn it off.
+    it "rejects a validate_totals that is not true or false" do
+      ["false", "true", 1, 0].each do |validate_totals|
+        expect { described_class.new(api_key: "k", validate_totals: validate_totals) }
+          .to raise_error(Openfactura::ValidationError, /validate_totals must be true or false/)
+      end
+    end
+
     # La inmutabilidad es lo que hace seguro compartir un cliente entre threads: si nada puede
     # reasignar la api_key después de construirlo, no hay ventana donde un thread vea la del otro.
     it "is frozen, so its options cannot be swapped after construction" do
