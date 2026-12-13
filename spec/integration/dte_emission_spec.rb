@@ -347,63 +347,42 @@ RSpec.describe "Open Factura API Integration", :integration do
       expect(response.folio).to be_a(Integer)
     end
 
-    it "raises DocumentError with invalid DTE data" do
-      # Configure
-      Openfactura::SandboxCompanies.configure_with(:haulmer, environment: :sandbox)
+    # A malformed RUT used to be the invalid input here, but since #16 the gem rejects it before the
+    # request. A total 210 pesos off passes the gem (validate_totals is off by default) and the API
+    # rejects it: it only lets a few pesos through.
+    it "raises DocumentError when the API rejects the DTE" do
       issuer = Openfactura.organizations.current_as_issuer
-
-      # Create DTE with invalid RUT (but valid structure to pass validation)
-      dte = Openfactura::DSL::Dte.new(
+      dte = build(
+        :dte,
         type: 33,
         emission_date: Date.today.strftime("%Y-%m-%d"),
-        receiver: Openfactura::DSL::Receiver.new(
-          rut: "INVALID-RUT",  # Invalid RUT (will fail API validation, not local validation)
-          business_name: "TEST",
-          business_activity: "TEST ACTIVITY",
-          contact: "TEST CONTACT",
-          address: "TEST",
-          commune: "TEST"
-        ),
-        items: [
-          Openfactura::DSL::DteItem.new(
-            line_number: 1,
-            name: "Test",
-            quantity: 1,
-            price: 1000,
-            amount: 1000
-          )
-        ],
-        totals: Openfactura::DSL::Totals.new(
-          total_amount: 1190,
-          net_amount: 1000,
-          tax_amount: 190,
-          tax_rate: "19"
-        )
+        items: [build(:dte_item, price: 1000, amount: 1000)],
+        totals: build(:totals, net_amount: 1000, tax_amount: 190, total_amount: 1400),
       )
 
-      expect do
-        Openfactura.documents.emit(
-          dte: dte,
-          issuer: issuer,
-          response: ["TOKEN"]
-        )
-      end.to raise_error do |error|
-        # Should be either DocumentError or ApiError
-        expect([Openfactura::DocumentError, Openfactura::ApiError]).to include(error.class)
-        expect(error.message).to be_a(String)
-        expect(error.message).not_to be_empty
-
-        # If it's a DocumentError, check additional attributes
-        if error.is_a?(Openfactura::DocumentError)
-          expect(error.code).to be_a(String)
-          expect(error.error_description).to be_a(String)
-
-          # May have details
-          if error.details?
-            expect(error.error_fields).to be_an(Array)
-          end
+      expect { Openfactura.documents.emit(dte: dte, issuer: issuer) }
+        .to raise_error(Openfactura::DocumentError) do |error|
+          expect(error.base_code).to eq("OF-10")
+          expect(error.error_fields).to include("MntTotal")
         end
-      end
+    end
+
+    # #65: the API takes six decimals in QtyItem and PrcItem and emits them intact. The gem used to
+    # round them to two, and the API rejected the line because MontoItem no longer matched.
+    it "emits a line with six decimals in quantity and price, and the DTE carries them" do
+      issuer = Openfactura.organizations.current_as_issuer
+      # 1.234567 × 1000.123456 = 1234,72
+      dte = build(
+        :dte,
+        type: 33,
+        emission_date: Date.today.strftime("%Y-%m-%d"),
+        items: [build(:dte_item, quantity: 1.234567, price: 1000.123456, amount: 1235)],
+        totals: build(:totals, net_amount: 1235, tax_amount: 235, total_amount: 1470),
+      )
+
+      response = Openfactura.documents.emit(dte: dte, issuer: issuer, response: ["XML"])
+
+      expect(response.decode_xml).to include("<QtyItem>1.234567</QtyItem>", "<PrcItem>1000.123456</PrcItem>")
     end
 
     it "verifies organization data retrieval" do

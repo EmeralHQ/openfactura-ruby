@@ -225,6 +225,84 @@ RSpec.describe Openfactura::DSL::DteItem do
     end
   end
 
+  # #65: QtyItem y PrcItem se redondeaban a 2 decimales y el SII y la API admiten 6.
+  # #64: MontoItem se truncaba con to_i.
+  describe "amounts are sent as given" do
+    let(:valid) { { line_number: 1, name: "Producto", quantity: 1, price: 1000, amount: 1000 } }
+
+    it "sends quantity and price with the six decimals the SII admits" do
+      item = described_class.new(valid.merge(quantity: 1.234567, price: "1000.123456", amount: 1235))
+
+      expect(item.to_api_hash).to include(QtyItem: 1.234567, PrcItem: 1000.123456, MontoItem: 1235)
+    end
+
+    # Rounded to 2 decimals these went out as 0.0 and 0.01, nothing and twice the quantity.
+    it "does not round a small quantity to zero or to twice its value" do
+      expect(described_class.new(valid.merge(quantity: 0.004)).to_api_hash).to include(QtyItem: 0.004)
+      expect(described_class.new(valid.merge(quantity: 0.005)).to_api_hash).to include(QtyItem: 0.005)
+      expect(described_class.new(valid.merge(quantity: "0.000001")).to_api_hash).to include(QtyItem: 0.000001)
+    end
+
+    { quantity: "QtyItem", price: "PrcItem" }.each do |field, api_key|
+      it "raises ValidationError when #{field} has more than six decimals, instead of rounding it" do
+        item = described_class.new(valid.merge(field => 1.2345678))
+
+        expect { item.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+          expect(error.message).to eq("DteItem validation failed: #{field} (#{api_key}) has more than 6 decimals: 1.2345678")
+          expect(error.errors).to eq(dte_item: [field])
+        end
+      end
+    end
+
+    # 0.1 + 0.2 is 0.30000000000000004 as a Float.
+    it "rejects a seventh decimal however it is written, Float arithmetic included" do
+      ["0.0000001", 0.1 + 0.2, BigDecimal("1.0000005"), Rational(1, 3)].each do |value|
+        expect { described_class.new(valid.merge(price: value)).to_api_hash }
+          .to raise_error(Openfactura::ValidationError, /has more than 6 decimals/), "expected #{value.inspect} to be rejected"
+      end
+    end
+
+    it "raises ValidationError when amount has decimals, instead of truncating it" do
+      item = described_class.new(valid.merge(price: 2000.9, amount: 2000.9))
+
+      expect { item.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.message).to eq("DteItem validation failed: amount (MontoItem) must be a whole number: 2000.9")
+        expect(error.errors).to eq(dte_item: [:amount])
+      end
+    end
+
+    it "accepts a whole amount written with a decimal point" do
+      expect(described_class.new(valid.merge(amount: "2000.0")).to_api_hash).to include(MontoItem: 2000)
+    end
+
+    # The SII admits 12 digits and 6 decimals, but the API keeps 14 significant digits: it emitted
+    # 123456789.123456 as 123456789.12346 and 12345678.123456 intact (sandbox, 2026-12-13).
+    { quantity: "QtyItem", price: "PrcItem" }.each do |field, api_key|
+      it "rejects a #{field} with more than the 14 significant digits the API keeps" do
+        item = described_class.new(valid.merge(field => 123_456_789.123456))
+
+        expect { item.to_api_hash }.to raise_error(
+          Openfactura::ValidationError,
+          "DteItem validation failed: #{field} (#{api_key}) has more than 14 significant digits: 123456789.123456",
+        )
+      end
+    end
+
+    it "accepts 14 significant digits, and trailing zeros do not count" do
+      item = described_class.new(valid.merge(quantity: "12345678.123456", price: 100_000_000_000_000_000))
+
+      expect(item.to_api_hash).to include(QtyItem: 12_345_678.123456, PrcItem: 1.0e17)
+    end
+
+    it "lists a quantity with too many decimals and an amount with decimals at once" do
+      item = described_class.new(valid.merge(quantity: 1.2345678, amount: 1000.5))
+
+      expect { item.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.errors).to eq(dte_item: [:quantity, :amount])
+      end
+    end
+  end
+
   describe "#to_h" do
     it "is an alias for #to_api_hash" do
       item = described_class.new(line_number: 1, name: "Producto", quantity: 1, price: 2000, amount: 2000)

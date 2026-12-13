@@ -7,10 +7,11 @@ module Openfactura
     # Opt-in arithmetic check of a DTE's Totales. `Documents#emit` runs it before the request when
     # its client was built with `validate_totals: true` (#17).
     #
-    # It is off by default because the SII does not reject a DTE over its arithmetic, only over
-    # missing or malformed fields: a wrong total is accepted and has to be corrected with a credit
-    # or debit note. That makes this the only local defense, and also means a check stricter than
-    # the SII must be something the caller asks for.
+    # The SII does not reject a DTE over its arithmetic, only over missing or malformed fields. The
+    # API does, with OF-10, but with a tolerance: it accepts an IVA one peso off and a total up to
+    # three pesos off (verified on the sandbox on 2026-12-13). This check is exact and runs before
+    # the request. It is off by default because a check stricter than the API must be something
+    # the caller asks for.
     #
     # It reads the Totales hash `Dte#to_api_hash` produced, so it compares the amounts that are
     # actually sent, already validated as numeric and converted.
@@ -26,8 +27,6 @@ module Openfactura
       # with any other key is left unchecked instead of being reported as wrong.
       UNDERSTOOD_KEYS = [:MntTotal, :MntNeto, :IVA, :MntExe, :TasaIVA, :MontoPeriodo, :VlrPagar].freeze
 
-      MAX_TAX_RATE = 100
-
       private
 
       # @param type [Integer] DTE type (TipoDTE)
@@ -36,10 +35,7 @@ module Openfactura
       def validate_totals!(type, totals)
         return unless CHECKED_TYPES.include?(type) && (totals.keys - UNDERSTOOD_KEYS).empty?
 
-        problems = { tax_rate: tax_rate_problem(totals) }
-        problems[:tax_amount] = tax_amount_problem(totals) unless problems[:tax_rate]
-        problems[:total_amount] = total_amount_problem(totals)
-        problems.compact!
+        problems = { tax_amount: tax_amount_problem(totals), total_amount: total_amount_problem(totals) }.compact
         return if problems.empty?
 
         raise Openfactura::ValidationError.new(
@@ -65,9 +61,10 @@ module Openfactura
       #
       # The formato DTE gives the formula but not the rounding. That comes from Ley 18.267 art. 21
       # (fractions under 50 centavos are dropped, 50 or more go up), which the SII applies to the
-      # IVA of an invoice in Oficio 3.257 of 2009. It yields a single whole number and no official
-      # source documents a tolerance, so the IVA must match to the peso. Rational keeps a rate
-      # with decimals (19.5) exact.
+      # IVA of an invoice in Oficio 3.257 of 2009. It yields a single whole number, so the IVA must
+      # match to the peso, although the API lets a difference of one peso through. Rational keeps a rate
+      # with decimals (19.5) exact. Totals#to_api_hash has already checked that the rate is a
+      # percentage, so it is not checked again here.
       def tax_amount_problem(totals)
         net, tax, rate = totals.values_at(:MntNeto, :IVA, :TasaIVA)
         return unless net && tax && rate
@@ -75,21 +72,7 @@ module Openfactura
         expected = (net * Rational(rate) / 100).round(half: :up)
         return if tax == expected
 
-        problem = "tax_amount (IVA) = #{tax} does not match net_amount × tax_rate (MntNeto × TasaIVA #{rate}%) = #{expected}"
-        # The usual cause of a rate below 1: the fraction was passed instead of the percentage.
-        problem += "; tax_rate is a percentage, such as 19, not 0.19" if Rational(rate) < 1
-        problem
-      end
-
-      # TasaIVA is a percentage: above 0 and up to 100.
-      def tax_rate_problem(totals)
-        rate = totals[:TasaIVA]
-        return unless rate
-
-        value = Rational(rate, exception: false)
-        return if value&.positive? && value <= MAX_TAX_RATE
-
-        "tax_rate (TasaIVA) must be a percentage above 0 and up to #{MAX_TAX_RATE}, got #{rate.inspect}"
+        "tax_amount (IVA) = #{tax} does not match net_amount × tax_rate (MntNeto × TasaIVA #{rate}%) = #{expected}"
       end
     end
   end

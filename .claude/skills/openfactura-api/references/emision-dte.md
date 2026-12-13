@@ -295,8 +295,8 @@ Campos observados en el ejemplo oficial de DTE 52:
 | Detalle | `NroLinDet` | * | int | Número secuencial de la línea. |
 | Detalle | `NmbItem` | * | string | |
 | Detalle | `DscItem` | | string | |
-| Detalle | `QtyItem` | * | float | Máx **6 decimales**. |
-| Detalle | `PrcItem` | * | float | Máx **6 decimales**. |
+| Detalle | `QtyItem` | * | float | Máx **6 decimales**. Ver límites verificados en §3.12. |
+| Detalle | `PrcItem` | * | float | Máx **6 decimales**. Ver límites verificados en §3.12. |
 | Detalle | `MontoItem` | * | int | |
 | Detalle | `IndExe` | | int | Si el producto es exento o no afecto. |
 
@@ -362,7 +362,48 @@ Campos adicionales observados en los ejemplos oficiales:
 | `MontoPeriodo` | int | Facturas/NC/ND/Guías en los ejemplos. |
 | `TotalPeriodo` | int | Boletas (39/41) en los ejemplos. |
 
-Coherencia aritmética: la API valida los montos (`MntNeto`, `IVA`, `MntTotal`) contra el `Detalle` y `DscRcgGlobal`; una descuadratura produce error `OF-10` con `details` por campo (ver §7).
+Coherencia aritmética: la API valida los montos (`MntNeto`, `IVA`, `MntTotal`) contra el `Detalle` y `DscRcgGlobal`; una descuadratura produce error `OF-10` con `details` por campo (ver §7). La doc oficial no dice con qué tolerancia; lo observado está en §3.12.
+
+### 3.12 Validación numérica observada en el sandbox (2026-12-13)
+
+Nada de esto está en la doc oficial. Se verificó emitiendo facturas 33 de una línea en `dev-api.haulmer.com`. Los otros tipos no se probaron.
+
+**Decimales y dígitos de `QtyItem` y `PrcItem`**
+
+| Enviado | Respuesta |
+|---|---|
+| `QtyItem: 1.234567`, `PrcItem: 1000.123456` (6 decimales) | Aceptado. El XML del DTE lleva los 6 decimales. |
+| `QtyItem: 1.2345678` (7 decimales) | `OF-08`, `details: [{ "field": "QtyItem", "issue": "Error no definido" }]` |
+| `QtyItem: 0.0001`, `0.000123`, `0.004` | Aceptado, intacto. |
+| `QtyItem: 0.00005`, `0.000001`; `PrcItem: 0.000001` | `OF-08`, `"issue": "No es un valor válido"`. **El mínimo distinto de cero es 0,0001.** |
+| `QtyItem: 4.0e-03` (notación exponencial en el JSON) | Aceptado como `0.004`. |
+| `PrcItem: 12345678.123456` (14 dígitos significativos) | Aceptado, intacto. |
+| `PrcItem: 123456789.123456` (15), `1234567890.123456` (16); `QtyItem: 123456789.123456` | Aceptado, pero el DTE lleva `123456789.12346` y `1234567890.1235`: **la API conserva 14 dígitos significativos y redondea el resto sin avisar.** |
+
+**Montos y tasa**
+
+| Enviado | Respuesta |
+|---|---|
+| `MntTotal: 2380.5`; `MntNeto: 2000.5`; `MontoItem: 2000.5` | `OF-08`, `"issue": "No es un valor válido"` en cada campo. Los montos son enteros. |
+| `TasaIVA: "abc"` | `OF-08`, `"issue": "No es un valor válido"` |
+| `TasaIVA: "0.19"` | `OF-10`, `{ "field": "TasaIVA", "issue": "Tasa errónea : 0.19" }` |
+| `TasaIVA: "19.5"` con IVA coherente | `OF-10`, `"Tasa errónea : 19.5"`, y además `IVA` y `MntTotal` contra el 19%. **Solo acepta `"19"`.** |
+
+**Tolerancia aritmética** (neto 2000, IVA esperado 380, total esperado 2380)
+
+| Enviado | Respuesta |
+|---|---|
+| IVA 379 o 381, con total coherente | Aceptado. |
+| IVA 382, 383 | `OF-10` en `IVA` (`"Monto erróneo : 382/380"`). El total, a 2 y 3 pesos del esperado, no se reporta. |
+| IVA 384, 385 | `OF-10` en `IVA` y en `MntTotal` (`"Monto erróneo : 2384/2380"`). |
+| Total 2381 o 2382 con IVA 380 | Aceptado. |
+| Total 2400 con IVA 380 | `OF-10` en `MntTotal` (`"Monto erróneo : 2400/2380"`). |
+| Neto 150 con IVA 28 o 29 | Aceptado en ambos casos (el exacto es 28,5). |
+| `MntNeto: 2001` con una línea de 2000 | Aceptado. |
+| `MontoItem` 1231 con `1.23 × 1000.12` (= 1230,15) | Aceptado. |
+| `MontoItem` 1232 o 1235 con la misma línea | `OF-10`, `{ "field": "MontoItem", "issue": "Error en el item Nº: 1 /1230" }` |
+
+En resumen: **IVA ±1 peso; total hasta 3 pesos y rechazado a 4; `MontoItem` ±1 peso** respecto de `QtyItem × PrcItem`. En los `issue` de `IVA` y `MntTotal` el formato es `enviado/esperado`; en el de `MontoItem`, `/esperado`.
 
 ---
 
@@ -1021,7 +1062,7 @@ Estos puntos vienen así en la fuente; se documentan para no inducir a error:
 
 1. **`Receptor.Contacto` marcado como requerido (\*)** en la tabla, pero varios ejemplos oficiales de emisión exitosa lo omiten (Factura 33, Guía 52) o lo envían como el string `"null"` (Liquidación 43). En la práctica no parece bloquear la emisión.
 2. **`RznSocRecep` marcado como requerido (\*)** en la tabla, pero la regla adjunta dice "obligatorio cuando el monto total > 135 UF" (regla modificada el 10/02/2026). Para boletas, los ejemplos solo envían `RUTRecep`.
-3. **Ejemplo OF-10 incongruente**: el request envía `MntNeto: 100, IVA: 19, MntTotal: 119` pero los `issue` reportan `1000 / 190 / 119000`. Interpretar los `issue` como ilustrativos del formato ("Monto erróneo : <valor>") y no como cálculo literal de ese request.
+3. **Ejemplo OF-10 incongruente**: el request envía `MntNeto: 100, IVA: 19, MntTotal: 119` pero los `issue` reportan `1000 / 190 / 119000`. Interpretar los `issue` como ilustrativos del formato y no como cálculo literal de ese request. El formato real observado en el sandbox es `"Monto erróneo : <enviado>/<esperado>"` (§3.12).
 4. **`ValorDR` tipado como `int`** aunque `TpoValor` admite `"%"`; el formato SII admite decimales en porcentajes. Ante dudas, validar contra el formato oficial del SII.
 5. La respuesta de límite de tasa aparece con **dos mensajes distintos**: `"Rate limit is exceeded. Try again in X seconds."` (intro, con `statusCode: 429`) y `"API rate limit exceeded"` (ejemplo del endpoint). Manejar ambos.
 6. La cabecera de idempotencia aparece como **`Idempotency-Key`** en la doc (no `X-Idempotency-Key`).

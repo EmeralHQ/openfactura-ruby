@@ -341,6 +341,7 @@ module Openfactura
     class DteItem
       REQUIRED_FIELDS: Array[Symbol]
       AMOUNT_FIELDS: Hash[Symbol, String]
+      AMOUNT_DECIMALS: Hash[Symbol, Integer]
 
       attr_accessor line_number: (Integer | String)?
       attr_accessor name: String?
@@ -358,6 +359,8 @@ module Openfactura
     class Totals
       REQUIRED_FIELDS: Array[Symbol]
       AMOUNT_FIELDS: Hash[Symbol, String]
+      TAX_RATE_RANGE: Range[Integer]
+      TAX_RATE_DECIMALS: Integer
 
       attr_accessor total_amount: amount?
       attr_accessor net_amount: amount?
