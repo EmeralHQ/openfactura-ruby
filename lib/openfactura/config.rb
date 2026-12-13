@@ -25,6 +25,7 @@ module Openfactura
     setting :logger, default: nil
     setting :api_base_url, default: nil # Override base URL if needed
     setting :max_retries, default: 2 # Retries after a 429 or 5xx; 0 disables them
+    setting :validate_totals, default: false # Check that Totales add up before emitting
 
     # Class method accessors that delegate to config instance
     class << self
@@ -76,6 +77,14 @@ module Openfactura
         config.max_retries = value
       end
 
+      def validate_totals
+        config.validate_totals
+      end
+
+      def validate_totals=(value)
+        config.validate_totals = value
+      end
+
       # Get the base URL based on environment
       def base_url
         return api_base_url if api_base_url
@@ -99,6 +108,7 @@ module Openfactura
           logger: logger,
           api_base_url: api_base_url,
           max_retries: max_retries,
+          validate_totals: validate_totals,
         }
       end
 

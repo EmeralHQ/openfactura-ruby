@@ -20,6 +20,9 @@ Openfactura.configure do |config|
   # Optional: Retries after a 429 or 5xx (default: 2; 0 disables them)
   # config.max_retries = 2
 
+  # Optional: Check that Totales add up before emitting (default: false, the SII does not)
+  # config.validate_totals = true
+
   # Optional: Set custom logger (default: nil, uses Rails.logger if available)
   # config.logger = Rails.logger
 

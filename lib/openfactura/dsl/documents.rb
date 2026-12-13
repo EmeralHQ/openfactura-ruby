@@ -10,6 +10,8 @@ module Openfactura
   module DSL
     # DSL for electronic document operations
     class Documents
+      include TotalsValidation
+
       def initialize(client)
         @client = client
       end
@@ -100,6 +102,7 @@ module Openfactura
 
         # Convert Dte object to API hash format
         dte_hash = dte.to_api_hash
+        validate_totals!(dte.type, dte_hash[:Encabezado][:Totales]) if @client.validate_totals
 
         # Ensure dte is a hash with symbol keys
         dte_hash = dte_hash.transform_keys(&:to_sym) if dte_hash.keys.any? { |k| k.is_a?(String) }
