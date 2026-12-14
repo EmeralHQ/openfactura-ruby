@@ -4,66 +4,32 @@ A Ruby gem providing a DSL interface for interacting with the Open Factura API, 
 
 ## Installation
 
-### From Private GitHub Repository (Recommended)
-
-If you're installing from a private GitHub repository, add this to your `Gemfile`:
+Requires Ruby 3.3 or later. Add the gem to your `Gemfile`:
 
 ```ruby
-# Option 1: Using SSH (requires SSH key setup)
-gem 'openfactura', git: 'git@github.com:EmeralHQ/openfactura-ruby.git', branch: 'main'
-
-# Option 2: Using HTTPS with Personal Access Token
-# First, create a Personal Access Token (PAT) with 'repo' scope in GitHub
-# Then add to your .env or credentials:
-# GITHUB_TOKEN=your_personal_access_token
-gem 'openfactura', git: 'https://#{ENV["GITHUB_TOKEN"]}@github.com/EmeralHQ/openfactura-ruby.git', branch: 'main'
-
-# Option 3: Using HTTPS with credentials in Gemfile (less secure)
-# gem 'openfactura', git: 'https://username:token@github.com/EmeralHQ/openfactura-ruby.git', branch: 'main'
+gem "openfactura", "~> 0.2.0"
 ```
 
-**For Rails applications**, you may need to configure Bundler to use credentials:
-
-1. Create or edit `~/.netrc` (Linux/Mac) or `%HOME%\_netrc` (Windows):
-   ```
-   machine github.com
-   login your_username
-   password your_personal_access_token
-   ```
-
-2. Or use SSH keys (recommended):
-   ```bash
-   # Generate SSH key if you don't have one
-   ssh-keygen -t ed25519 -C "your_email@example.com"
-
-   # Add to GitHub: Settings > SSH and GPG keys > New SSH key
-   # Then use the git@github.com URL in your Gemfile
-   ```
-
-After adding to your Gemfile:
+Then run:
 
 ```bash
 bundle install
 ```
 
-### From RubyGems (Public Release)
-
-If the gem is published to RubyGems:
-
-```ruby
-gem 'openfactura'
-```
-
-Then execute:
-
-```bash
-bundle install
-```
-
-### Or install directly
+Or install it directly:
 
 ```bash
 gem install openfactura
+```
+
+The gem is in `0.x`, so a minor release (`0.2` → `0.3`) can break the public API. `~> 0.2.0`
+takes only `0.2.x` patches; the [CHANGELOG](CHANGELOG.md) lists every breaking change with how to
+migrate before you move to the next minor.
+
+To try unreleased changes from `main`:
+
+```ruby
+gem "openfactura", github: "EmeralHQ/openfactura-ruby", branch: "main"
 ```
 
 ## Quick Start
@@ -946,7 +912,7 @@ To install this gem onto your local machine, run `bundle exec rake install`.
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/calrrox/openfactura-ruby.
+Bug reports and pull requests are welcome on GitHub at https://github.com/EmeralHQ/openfactura-ruby.
 
 ## License
 
