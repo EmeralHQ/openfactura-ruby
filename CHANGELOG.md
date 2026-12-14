@@ -11,11 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Opt-in check that the totals add up before emitting.** With `validate_totals: true` (new
   `Client.new` keyword and `Openfactura.configure` setting, default `false`), `documents.emit`
   raises `Openfactura::ValidationError` before the request when `MntTotal` is not
-  `MntNeto + IVA + MntExe`, when `IVA` is not `MntNeto × TasaIVA / 100` rounded to the peso (50
-  centavos or more go up, Ley 18.267 art. 21; no tolerance), or when `TasaIVA` is not a
-  percentage above 0 and up to 100 (`19`, not `0.19`). The SII accepts a DTE whose arithmetic is
-  wrong and the only fix afterwards is a credit or debit note, so this is the one local defense;
-  it is off by default because it is stricter than the SII. It runs on types 33, 34, 52, 56 and
+  `MntNeto + IVA + MntExe`, or when `IVA` is not `MntNeto × TasaIVA / 100` rounded to the peso (50
+  centavos or more go up, Ley 18.267 art. 21; no tolerance). The SII accepts a DTE whose arithmetic is
+  wrong, and the API only rejects it (`OF-10`) beyond a tolerance: it emitted an IVA one peso off
+  and a total up to three pesos off (sandbox, 2026-12-13). The only fix afterwards is a credit or
+  debit note. The check is exact and runs before the request; it is off by default because it is
+  stricter than the SII and the API. It runs on types 33, 34, 52, 56 and
   61, where that sum is the whole formula for what the gem can send, and skips 43, 46 and exports.
   No change in behavior unless enabled (#17)
 - **References (`Referencia`), so the gem can emit credit and debit notes.** `Dte` takes
@@ -173,6 +174,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `"-500"`) are still accepted, and so is `0`. **Migration**: input that used to pass silently,
   such as `""` for an optional amount or a value with thousands separators, must now be a number
   or `nil` (#15)
+- **Amounts with decimals now raise `ValidationError` instead of being truncated. Breaking.**
+  `Totals` (`total_amount`, `net_amount`, `tax_amount`, `exempt_amount`, `period_amount`,
+  `amount_to_pay`) and `DteItem#amount` converted their values with `to_i`, so `1190.5` went out as
+  `1190`, and so did `0.57 * 100`, which is `56.99999999999999` as a `Float` and went out as `56`.
+  They must now be whole numbers (`1190`, `1190.0`, `"1190"`); anything else raises
+  `total_amount (MntTotal) must be a whole number: 1190.5`. The gem does not round for you: how to
+  round is the caller's decision. The API answers `OF-08` to an amount with decimals (verified on
+  the sandbox on 2026-12-13 with type 33), which the truncation hid; the gem applies the rule to
+  every DTE type, exports included. **Migration**: round amounts before building the document (#64)
+- **`DteItem#quantity` and `#price` are sent with up to 6 decimals instead of being rounded to 2.
+  Breaking (changes the JSON sent).** `QtyItem` and `PrcItem` admit 6 decimals in the SII format and
+  in the API, but the gem rounded them to 2: a quantity of `0.004` went out as `0.0`, `0.005` as
+  `0.01`, and a line computed with more precision no longer matched its own `MontoItem`, which the
+  API rejects with `OF-10` once the difference is more than one peso. They now go out as given: the
+  API emits `1.234567` × `1000.123456` intact (verified on the sandbox on 2026-12-13). A value with
+  more than 6 decimals raises `quantity (QtyItem) has more than 6 decimals: 1.2345678` instead of
+  being rounded (the API answers `OF-08` to it), and so does `Float` noise such as `0.1 + 0.2`. A
+  value with more than 14 significant digits is rejected too: the API accepts it and rounds the
+  rest off in the DTE (`123456789.123456` is emitted as `123456789.12346`). **Migration**: values
+  with up to 2 decimals are sent exactly as before; round the rest with `.round(6)` (#65)
+- **`Totals#tax_rate` is validated. Breaking.** It was sent as `TasaIVA` exactly as written:
+  `0.19`, `"abc"`, `"19%"`, `-19` and `1900` all reached the SII. It must now be a percentage from 1
+  to 100 with up to 2 decimals, as a number or a numeric String, or `to_api_hash` raises
+  `Openfactura::ValidationError`. A rate below 1 is rejected because it is all but certainly the
+  fraction passed for the percentage (`0.19` for `19`). `19`, `19.0`, `"19"` and `19.5` are sent as
+  before; a `BigDecimal` rate, which used to go out as `"0.195e2"`, is now sent as `"19.5"`, and
+  spaces around a String rate are dropped. This is a format check: the API decides which rate is
+  in force and today answers `OF-10` to any other than `19` (verified on the sandbox on
+  2026-12-13). **Migration**: pass the percentage (#66)
 - **RUTs are validated before sending. Breaking.** A malformed RUT, or one with the wrong check
   digit, used to travel to the SII and fail there with an opaque error after the call was spent.
   `Receiver#to_api_hash` and `Issuer#to_api_hash` now raise `Openfactura::ValidationError` unless

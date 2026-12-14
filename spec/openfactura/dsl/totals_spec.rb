@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "bigdecimal"
+
 RSpec.describe Openfactura::DSL::Totals do
   describe "#initialize" do
     it "initializes with standard attributes" do
@@ -238,9 +240,91 @@ RSpec.describe Openfactura::DSL::Totals do
 
       expect(totals.to_api_hash).to eq(MntTotal: -1190, MntNeto: -1000, IVA: -190, MntExe: 0)
     end
+  end
 
-    it "does not validate tax_rate, which is sent as text" do
-      expect(described_class.new(total_amount: 1190, tax_rate: "19").to_api_hash).to include(TasaIVA: "19")
+  # #64: to_i truncaba un monto con decimales y el DTE salía por otro valor sin aviso.
+  describe "whole amounts" do
+    {
+      total_amount: "MntTotal",
+      net_amount: "MntNeto",
+      tax_amount: "IVA",
+      exempt_amount: "MntExe",
+      period_amount: "MontoPeriodo",
+      amount_to_pay: "VlrPagar",
+    }.each do |field, api_key|
+      it "raises ValidationError naming #{field} and the value when it has decimals" do
+        totals = described_class.new({ total_amount: 1190 }.merge(field => 1190.5))
+
+        expect { totals.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+          expect(error.message).to eq("Totals validation failed: #{field} (#{api_key}) must be a whole number: 1190.5")
+          expect(error.errors).to eq(totals: [field])
+        end
+      end
+    end
+
+    # 0.57 * 100 is 56.99999999999999 as a Float: to_i sent 56, and rounding it is the caller's call.
+    it "rejects decimals however they are written, and Float arithmetic that falls short of a whole number" do
+      ["1190.5", 1190.99, 0.57 * 100, BigDecimal("1190.5"), Rational(2381, 2), "-1190.5"].each do |value|
+        expect { described_class.new(total_amount: value).to_api_hash }
+          .to raise_error(Openfactura::ValidationError, /must be a whole number/), "expected #{value.inspect} to be rejected"
+      end
+    end
+
+    it "accepts a whole number however it is written" do
+      [1190, 1190.0, "1190", "1190.0", " 1190 ", BigDecimal("1190"), Rational(1190, 1)].each do |value|
+        api_hash = described_class.new(total_amount: value).to_api_hash
+
+        expect(api_hash).to eq(MntTotal: 1190), "expected #{value.inspect} to be sent as 1190"
+        expect(api_hash[:MntTotal]).to be_an(Integer)
+      end
+    end
+
+    it "lists every amount with decimals at once" do
+      totals = described_class.new(total_amount: 1190.5, net_amount: 1000, tax_amount: "190.5")
+
+      expect { totals.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+        expect(error.errors).to eq(totals: [:total_amount, :tax_amount])
+      end
+    end
+  end
+
+  # #66: tax_rate se mandaba tal cual: 0.19, "abc" o 1900 llegaban al SII como TasaIVA.
+  describe "tax_rate validation" do
+    # 0.19 and 0.99 are below 1 and 100.01 is above 100; 19.555 has three decimals.
+    ["abc", "19%", "", -19, 0, 0.19, "0.19", 0.99, 100.01, 1900, 19.555, "19.555", Float::NAN].each do |rate|
+      it "raises ValidationError for #{rate.inspect}: it is not a percentage from 1 to 100 with up to 2 decimals" do
+        totals = described_class.new(total_amount: 1190, tax_rate: rate)
+
+        expect { totals.to_api_hash }.to raise_error(Openfactura::ValidationError) do |error|
+          expect(error.message).to eq(
+            "Totals validation failed: tax_rate (TasaIVA) must be a percentage from 1 to 100 " \
+              "with up to 2 decimals, such as 19 and not 0.19: #{rate.inspect}",
+          )
+          expect(error.errors).to eq(totals: [:tax_rate])
+        end
+      end
+    end
+
+    {
+      19 => "19",
+      19.0 => "19",
+      "19" => "19",
+      " 19 " => "19",
+      19.5 => "19.5",
+      "19.5" => "19.5",
+      19.25 => "19.25",
+      1 => "1",
+      100 => "100",
+      BigDecimal("19.5") => "19.5",
+      Rational(39, 2) => "19.5",
+    }.each do |rate, sent|
+      it "sends #{rate.inspect} as TasaIVA #{sent.inspect}" do
+        expect(described_class.new(total_amount: 1190, tax_rate: rate).to_api_hash).to eq(MntTotal: 1190, TasaIVA: sent)
+      end
+    end
+
+    it "leaves TasaIVA out when there is no tax_rate" do
+      expect(described_class.new(total_amount: 1190, tax_rate: nil).to_api_hash).to eq(MntTotal: 1190)
     end
   end
 end

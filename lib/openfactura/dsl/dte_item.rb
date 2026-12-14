@@ -12,6 +12,9 @@ module Openfactura
       # Required fields for DteItem
       REQUIRED_FIELDS = %i[line_number name quantity price amount].freeze
       AMOUNT_FIELDS = { quantity: "QtyItem", price: "PrcItem", amount: "MontoItem" }.freeze
+      # Decimals the SII and the API admit in QtyItem and PrcItem: the API answers OF-08 to a
+      # seventh, and to a MontoItem with decimals (verified on the sandbox on 2026-12-13).
+      AMOUNT_DECIMALS = { quantity: 6, price: 6 }.freeze
 
       attr_accessor :line_number, :name, :quantity, :price, :amount, :description, :exempt
 
@@ -32,13 +35,14 @@ module Openfactura
       # @raise [ValidationError] if required fields are missing
       def to_api_hash
         validate_required_fields!
-        validate_amounts!(AMOUNT_FIELDS, :dte_item)
+        validate_amounts!(AMOUNT_FIELDS, :dte_item, decimals: AMOUNT_DECIMALS)
 
+        # validate_amounts! leaves nothing for to_f or to_i to drop: the values go out as given.
         item = {
           NroLinDet: @line_number.to_i,
           NmbItem: @name.to_s[0, 80],
-          QtyItem: @quantity.to_f.round(2),
-          PrcItem: @price.to_f.round(2),
+          QtyItem: @quantity.to_f,
+          PrcItem: @price.to_f,
           MontoItem: @amount.to_i
         }
         item[:DscItem] = @description.to_s[0, 1000] if @description

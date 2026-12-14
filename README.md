@@ -319,9 +319,9 @@ is valid.
 item = Openfactura::DSL::DteItem.new(
   line_number: 1,           # Required
   name: "Producto",           # Required
-  quantity: 1,                # Required
-  price: 2000,                # Required
-  amount: 2000,               # Required
+  quantity: 1,                # Required, up to 6 decimals and 14 significant digits
+  price: 2000,                # Required, up to 6 decimals and 14 significant digits
+  amount: 2000,               # Required, a whole number
   description: "Descripción", # Optional
   exempt: false               # Optional: true for exempt items
 )
@@ -335,7 +335,7 @@ totals = Openfactura::DSL::Totals.new(
   net_amount: 2000,          # Optional (MntNeto)
   tax_amount: 380,           # Optional (IVA)
   exempt_amount: 0,          # Optional (MntExe)
-  tax_rate: "19",            # Optional (TasaIVA)
+  tax_rate: "19",            # Optional (TasaIVA), a percentage: 19, not 0.19
   period_amount: 2380,       # Optional (MontoPeriodo)
   amount_to_pay: 2380        # Optional (VlrPagar)
 )
@@ -355,28 +355,75 @@ Sending a field that does not apply to the type is rejected by the API with an `
 error. The gem does not currently validate this per type — see the SII document format for
 the full conditionality matrix.
 
-#### Amounts must be numeric
+#### Amounts are sent as given, or rejected
 
-Every amount in `DteItem` (`quantity`, `price`, `amount`) and `Totals` (`total_amount`,
-`net_amount`, `tax_amount`, `exempt_amount`, `period_amount`, `amount_to_pay`) must be a number
-(`Integer`, `Float`, `BigDecimal`…) or a numeric String such as `"119000"`, `"48297.9"` or
-`"-500"`. Anything else raises `Openfactura::ValidationError` when the document is built, naming
-the field and the value:
+The gem never rounds or truncates an amount. A value it cannot send exactly as you gave it raises
+`Openfactura::ValidationError` when the document is built, naming the field and the value. The SII
+accepts wrong amounts, so the only fix after emitting is a credit or debit note.
+
+A value is a number (`Integer`, `Float`, `BigDecimal`…) or a numeric String such as `"119000"`,
+`"48297.9"` or `"-500"`, and each field admits these:
+
+| Fields | Must be |
+|---|---|
+| `DteItem#amount` and, in `Totals`, `total_amount`, `net_amount`, `tax_amount`, `exempt_amount`, `period_amount` and `amount_to_pay` | A whole number: `1190`, `1190.0` or `"1190"`, not `1190.5` |
+| `DteItem#quantity` and `DteItem#price` | A number with up to 6 decimals and 14 significant digits, the most the API keeps |
+| `Totals#tax_rate` | A percentage from 1 to 100 with up to 2 decimals: `19`, not `0.19` |
 
 ```ruby
 Openfactura::DSL::DteItem.new(line_number: 1, name: "x", quantity: 1, price: 100, amount: "abc").to_api_hash
 # => Openfactura::ValidationError: DteItem validation failed: amount (MontoItem) is not numeric: "abc"
+
+Openfactura::DSL::Totals.new(total_amount: 1190.5).to_api_hash
+# => Openfactura::ValidationError: Totals validation failed: total_amount (MntTotal) must be a whole number: 1190.5
+
+Openfactura::DSL::DteItem.new(line_number: 1, name: "x", quantity: 1.2345678, price: 100, amount: 123).to_api_hash
+# => Openfactura::ValidationError: DteItem validation failed: quantity (QtyItem) has more than 6 decimals: 1.2345678
+
+Openfactura::DSL::Totals.new(total_amount: 1190, tax_rate: 0.19).to_api_hash
+# => Openfactura::ValidationError: Totals validation failed: tax_rate (TasaIVA) must be a percentage
+#    from 1 to 100 with up to 2 decimals, such as 19 and not 0.19: 0.19
 ```
 
-Without this check a value like `"abc"` became `0` and the DTE went out for $0. The SII accepts
-wrong amounts, so the only fix after emitting is a credit note. `0` is still a valid amount.
+**Round before you build the document.** `Float` arithmetic leaves decimals you did not write:
+`0.57 * 100` is `56.99999999999999` and `0.1 + 0.2` is `0.30000000000000004`, and both are
+rejected. Use `.round` for an amount in pesos and `.round(6)` for a quantity or a price. How to
+round is your decision; for amounts in pesos the law drops fractions under 50 centavos and takes 50
+or more up (Ley 18.267 art. 21), which is what `Float#round` does.
+
+These rules follow what the API does, checked on the sandbox on 2026-12-13 with type 33:
+
+- **Six decimals.** The API emits `QtyItem: 1.234567` and `PrcItem: 1000.123456` intact, and
+  answers `OF-08` to a seventh decimal.
+- **Fourteen significant digits.** The API accepts a quantity or price with more and rounds the
+  rest off in the DTE itself: `123456789.123456` is emitted as `123456789.12346`. The gem rejects
+  it instead.
+- **Whole amounts.** The API answers `OF-08` to `MntTotal: 2380.5`. This gem applies the rule to
+  every DTE type, exports (110, 111, 112) included, so an export amount with decimals in a foreign
+  currency cannot be emitted with it.
+- **`tax_rate`.** The gem checks the format only. A rate below 1 is rejected even though the SII
+  format admits it, because it is all but certainly the fraction (`0.19`) passed for the
+  percentage (`19`). Which rate is in force is the API's call: today it answers `OF-10` ("Tasa
+  errónea") to any rate other than `19`, `19.5` included.
+
+Two things the gem leaves to the API:
+
+- A quantity or price under `0.0001` is answered with `OF-08` ("No es un valor válido"), although
+  it has six decimals or fewer.
+- The API checks each line: it answers `OF-10` when `amount` is more than one peso away from
+  `quantity` × `price`.
+
+`0` is a valid amount.
 
 #### Checking that totals add up (opt-in)
 
 The SII does not reject a DTE whose arithmetic is wrong. Its document format says so (rule 8 of the
 amount rules): it rejects missing or malformed fields, and content errors such as a miscalculated
-IVA are corrected afterwards with a credit or debit note. A total that does not add up is therefore
-emitted as is.
+IVA are corrected afterwards with a credit or debit note.
+
+The API does check the arithmetic and answers `OF-10`, but with a tolerance. On the sandbox
+(2026-12-13, type 33) it emitted an IVA one peso off and a total up to three pesos off, and
+rejected an IVA two pesos off. Within that margin a document that does not add up is emitted as is.
 
 With `validate_totals: true`, `documents.emit` checks the totals before sending anything and raises
 `Openfactura::ValidationError` if they do not add up:
@@ -399,14 +446,16 @@ What it checks:
   Fractions under 50 centavos are dropped and 50 or more go up: a net amount of 150 at 19% is an
   IVA of 29, not 28. That is the rule of Ley 18.267 art. 21, which the SII applies to the IVA of
   an invoice in [Oficio 3.257 of 2009](https://www.sii.cl/pagina/jurisprudencia/adminis/2009/ventas/ja3257.htm).
-- `tax_rate` is a percentage above 0 and up to 100: `19`, not `0.19`.
 
-The IVA has to match to the peso. Neither the SII nor OpenFactura documents a tolerance, and the
-rule gives a single whole number. If you work back from a price with IVA included, compute the IVA
+That `tax_rate` is a percentage is checked always, with or without this option (see
+[Amounts are sent as given, or rejected](#amounts-are-sent-as-given-or-rejected)).
+
+The IVA has to match to the peso, because the rule gives a single whole number. That is stricter
+than the API, which lets a difference of one peso through. If you work back from a price with IVA included, compute the IVA
 from the rounded net amount rather than as `gross - net`, which can be one peso off: a gross
 price of 680 is a net amount of 571 and an IVA of 108, for a total of 679.
 
-It is **off by default** because it is stricter than the SII, and it only runs on the types where
+It is **off by default** because it is stricter than the SII and the API, and it only runs on the types where
 that sum is the whole formula for what this gem can send: **33, 34, 52, 56 and 61**. It skips the
 settlement invoice (43), whose total subtracts commissions and admits negative amounts; the purchase
 invoice (46), whose total subtracts the IVA withheld; and exports (110, 111, 112), which are in a

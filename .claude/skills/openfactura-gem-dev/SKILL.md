@@ -93,15 +93,23 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`, `
 5. Campos opcionales se agregan condicionalmente y se hace `.compact` cuando aplica.
 6. Los montos se validan antes de convertirlos (`include AmountValidation` + `AMOUNT_FIELDS` +
    `validate_amounts!`): un `to_i`/`to_f` sobre un valor no numérico emite un DTE por $0 sin aviso (#15).
+   **El gem nunca redondea ni trunca un monto: lo envía tal cual o levanta `ValidationError`.** Un monto es
+   entero salvo que la clase declare decimales (`DteItem::AMOUNT_DECIMALS`: 6 en `quantity` y `price`, #65),
+   y con decimales admite hasta 14 dígitos significativos, que es lo que la API conserva;
+   `1190.5` o `0.57 * 100` en un monto en pesos se rechazan (#64). `Totals#tax_rate` se valida aparte
+   (`validate_tax_rate!`): porcentaje de 1 a 100 con hasta 2 decimales, así que `0.19` se rechaza (#66).
    Un campo de monto nuevo va en `AMOUNT_FIELDS`.
 7. Los RUT se validan con `include RutValidation` + `validate_rut!(api_key, scope)` (formato sin puntos,
    rango 100.000..99.000.000 y DV módulo 11; #16). Una clase nueva con RUT hace lo mismo.
 8. La cuadratura de Totales es **opt-in** (`validate_totals: true` en `Client`/`Config`, #17): el SII no rechaza
-   errores aritméticos, así que el chequeo no corre por defecto. Vive en `DSL::TotalsValidation`, lo llama
+   errores aritméticos y la API solo lo hace (`OF-10`) fuera de una tolerancia (IVA ±1 peso, total hasta 3;
+   ver `openfactura-api`, `emision-dte.md` §3.12). El chequeo es exacto, más estricto que ambos, así que no
+   corre por defecto. Vive en `DSL::TotalsValidation`, lo llama
    `Documents#emit` sobre el hash ya convertido, y solo corre en los tipos de `CHECKED_TYPES` (33, 34, 52, 56,
    61), donde `MntNeto + IVA + MntExe` es la fórmula completa de lo que el gem modela. El IVA esperado es
    `MntNeto × TasaIVA / 100` redondeado al peso con 0,5 hacia arriba (Ley 18.267 art. 21) y sin tolerancia:
-   ver `sii-dte-formato`, §11 regla 4. Al agregar un tipo o un
+   ver `sii-dte-formato`, §11 regla 4. Que la tasa sea un porcentaje lo valida siempre `Totals` (regla 6), no
+   este chequeo. Al agregar un tipo o un
    campo de Totales (`ImptoReten`, comisiones…), decide explícitamente si entra a `CHECKED_TYPES` o a
    `UNDERSTOOD_KEYS`.
 
@@ -117,16 +125,16 @@ Patrón uniforme de las clases DSL (`Receiver`, `DteItem`, `Totals`, `Issuer`, `
 | | commune | `CmnaRecep` | — |
 | DteItem | line_number | `NroLinDet` | `to_i` |
 | | name | `NmbItem` | trunca a 80 |
-| | quantity | `QtyItem` | `to_f.round(2)` |
-| | price | `PrcItem` | `to_f.round(2)` |
-| | amount | `MontoItem` | `to_i` |
+| | quantity | `QtyItem` | `to_f`; valida hasta 6 decimales y 14 dígitos significativos, no redondea |
+| | price | `PrcItem` | `to_f`; valida hasta 6 decimales y 14 dígitos significativos, no redondea |
+| | amount | `MontoItem` | `to_i`; valida que sea entero |
 | | description | `DscItem` | opcional, trunca a 1000 |
 | | exempt | `IndExe` | opcional, `true` → `1` |
-| Totals | total_amount (requerido) | `MntTotal` | `to_i` |
+| Totals | total_amount (requerido) | `MntTotal` | `to_i`; los montos de Totals validan que sean enteros |
 | | net_amount | `MntNeto` | opcional, `to_i` |
 | | tax_amount | `IVA` | opcional, `to_i` |
 | | exempt_amount | `MntExe` | opcional, `to_i` |
-| | tax_rate | `TasaIVA` | opcional, `to_s` |
+| | tax_rate | `TasaIVA` | opcional, String (`19.0` → `"19"`); valida porcentaje de 1 a 100, hasta 2 decimales |
 | | period_amount | `MontoPeriodo` | opcional, `to_i` |
 | | amount_to_pay | `VlrPagar` | opcional, `to_i` |
 | Issuer | rut | `RUTEmisor` | — |

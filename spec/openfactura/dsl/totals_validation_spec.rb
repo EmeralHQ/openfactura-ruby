@@ -132,34 +132,19 @@ RSpec.describe Openfactura::DSL::TotalsValidation do
       expect(request).to have_been_requested
     end
 
-    it "says the rate is a percentage when it was given as a fraction" do
-      totals = { net_amount: 100_000, tax_amount: 19_000, total_amount: 119_000, tax_rate: 0.19 }
-
-      expect { emit(dte_with(totals)) }
-        .to raise_error(Openfactura::ValidationError, /TasaIVA 0\.19%\) = 190; tax_rate is a percentage, such as 19, not 0\.19/)
-    end
-
     it "does not check the IVA without a rate" do
       emit(dte_with({ net_amount: 100_000, tax_amount: 20_000, total_amount: 120_000 }))
 
       expect(request).to have_been_requested
     end
 
-    [0, 100.5, 1900, -19, "abc"].each do |rate|
-      it "rejects #{rate.inspect} as a rate: it is not a percentage above 0 and up to 100" do
-        totals = { net_amount: 100_000, tax_amount: 19_000, total_amount: 119_000, tax_rate: rate }
+    # Totals rejects a rate that is not a percentage, with or without this check (#66).
+    it "leaves the rate itself to Totals, which rejects a fraction even when the check is off" do
+      totals = { net_amount: 100_000, tax_amount: 190, total_amount: 100_190, tax_rate: 0.19 }
 
-        expect { emit(dte_with(totals)) }.to raise_error(Openfactura::ValidationError) do |error|
-          expect(error.message).to include("tax_rate (TasaIVA) must be a percentage above 0 and up to 100")
-          expect(error.errors).to eq(totals: [:tax_rate])
-        end
-      end
-    end
-
-    it "accepts a rate of exactly 100" do
-      emit(dte_with({ net_amount: 1_000, tax_amount: 1_000, total_amount: 2_000, tax_rate: 100 }))
-
-      expect(request).to have_been_requested
+      expect { emit(dte_with(totals), validate_totals: false) }
+        .to raise_error(Openfactura::ValidationError, /tax_rate \(TasaIVA\) must be a percentage from 1 to 100/)
+      expect(request).not_to have_been_requested
     end
   end
 

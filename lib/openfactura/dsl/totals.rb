@@ -19,6 +19,11 @@ module Openfactura
         period_amount: "MontoPeriodo",
         amount_to_pay: "VlrPagar",
       }.freeze
+      # TasaIVA is a percentage of 3 digits and 2 decimals. A rate below 1 is all but certainly a
+      # fraction (0.19) passed for the percentage (19) (#66). This is the format only: which rate
+      # is in force is the API's call, and today it answers OF-10 to any other than 19.
+      TAX_RATE_RANGE = (1..100)
+      TAX_RATE_DECIMALS = 2
 
       attr_accessor :total_amount, :net_amount, :tax_amount, :exempt_amount, :tax_rate, :period_amount, :amount_to_pay
 
@@ -40,6 +45,7 @@ module Openfactura
       def to_api_hash
         validate_required_fields!
         validate_amounts!(AMOUNT_FIELDS, :totals)
+        validate_tax_rate!
 
         totals = {
           MntTotal: @total_amount.to_i
@@ -64,12 +70,25 @@ module Openfactura
 
       # The API expects TasaIVA as a string ("19"). The SII only admits decimals
       # when significant, so 19.0 must serialize as "19" and not "19.0".
-      # @param value [String, Numeric] Tax rate
+      # @param value [String, Numeric] Tax rate, already validated
       # @return [String] Tax rate in API format
       def format_tax_rate(value)
-        return value.to_s unless value.is_a?(Numeric)
+        return value.strip if value.is_a?(String)
 
-        value == value.to_i ? value.to_i.to_s : value.to_s
+        # to_f first: BigDecimal("19.5").to_s is "0.195e2" and Rational(39, 2).to_s is "39/2".
+        value == value.to_i ? value.to_i.to_s : value.to_f.to_s
+      end
+
+      # @raise [ValidationError] unless tax_rate is absent or a percentage the SII admits
+      def validate_tax_rate!
+        return unless @tax_rate
+        return if amount_problem(@tax_rate, TAX_RATE_DECIMALS).nil? && TAX_RATE_RANGE.cover?(exact_amount(@tax_rate))
+
+        raise Openfactura::ValidationError.new(
+          "Totals validation failed: tax_rate (TasaIVA) must be a percentage from #{TAX_RATE_RANGE.min} to " \
+            "#{TAX_RATE_RANGE.max} with up to #{TAX_RATE_DECIMALS} decimals, such as 19 and not 0.19: #{@tax_rate.inspect}",
+          errors: { totals: [:tax_rate] },
+        )
       end
 
       # Validate that all required fields are present and not empty
