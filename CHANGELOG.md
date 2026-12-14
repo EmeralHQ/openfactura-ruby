@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 - **Opt-in check that the totals add up before emitting.** With `validate_totals: true` (new
   `Client.new` keyword and `Openfactura.configure` setting, default `false`), `documents.emit`
