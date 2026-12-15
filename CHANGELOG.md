@@ -252,8 +252,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Client#request` no longer swallows typed API errors: the generic `rescue StandardError` was
   catching the base `ApiError` raised for 400 and other unmapped statuses and re-wrapping it as
   `"Request failed: …"`, discarding `status_code` and `response_body`. It now re-raises any
-  `Openfactura::ApiError` untouched, so those two accessors are populated on every API error (the
-  error message for those statuses no longer carries the `"Request failed: "` prefix)
+  `Openfactura::ApiError` untouched, so those two accessors are populated on every API error.
+  **Breaking (minor)**: the error message for those statuses no longer carries the
+  `"Request failed: "` prefix. **Migration**: code that matched that prefix should match on the
+  error class or on `status_code` instead
 - `Client#request` no longer swallows programming errors. A blanket `rescue StandardError` turned
   **any** bug inside the gem — a `NoMethodError`, a `TypeError` — into a fake
   `ApiError("Request failed: …")`, so callers rescued it as a network problem while the real
@@ -266,7 +268,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DocumentError` now inherits from `Openfactura::Error` instead of `StandardError`, so
   `rescue Openfactura::Error` catches DTE business errors alongside the rest of the hierarchy
   (`ApiError`, `ValidationError`…). Its public API (`#code`, `#details`, `#details_for_field`,
-  `#error_fields`, `#to_h`, `#to_s`) is unchanged; code that rescued `StandardError` still works
+  `#error_fields`, `#to_h`, `#to_s`) is unchanged; code that rescued `StandardError` still works.
+  **Breaking (minor)**: a `rescue Openfactura::Error` placed before a `rescue DocumentError` now
+  catches DTE errors too. **Migration**: rescue `DocumentError` first (#10)
 - The OF-xx → `DocumentError` mapping in `emit` (`#code`, `#details`) is now proven end-to-end: with
   the 400 response body preserved, a business error now reliably raises `DocumentError` with its
   code. Added a real-HTTP regression spec (real `Client` + WebMock) since the prior test mocked the
